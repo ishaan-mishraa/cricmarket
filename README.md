@@ -1,98 +1,94 @@
-# 🏏 CricMarket (MVP)
+<h1 align="center">🏏 CricMarket</h1>
 
-> The "Transfermarkt for Cricket." A global financial and statistical database for franchise cricket economies (IPL, BBL, The Hundred, etc.).
+<p align="center">
+  <b>IPL auction prices, team purses and player stats in one place</b><br>
+  <a href="https://cricmarket.ishaanm.dev">cricmarket.ishaanm.dev</a>
+</p>
 
-CricMarket tracks player market values, historical auction prices, and global franchise rosters. Unlike traditional cricket websites focused on live match scores, this platform serves as a "Bloomberg Terminal" for the business of cricket, featuring a premium dark-mode, cyberpunk-inspired UI.
-
----
-
-## 🏗️ Architecture & Tech Stack
-
-This project is structured as a monorepo containing three distinct layers:
-
-1. **Frontend (`/client`)**
-   - **Framework:** Next.js (App Router) + React
-   - **Styling:** Tailwind CSS (Custom dark/neon theme)
-   - **Role:** The user-facing dashboard, rendering player portfolios and market movers.
-
-2. **Backend API (`/server`)**
-   - **Framework:** Hono
-   - **Runtime:** Cloudflare Workers (Edge)
-   - **Role:** Blazing-fast, read-only API endpoints connecting the frontend to the database.
-
-3. **Data Pipeline (`/pipeline`)**
-   - **Language:** Python 3.11 (Pandas, BeautifulSoup4)
-   - **Automation:** GitHub Actions (Nightly Cron Job)
-   - **Role:** Scrapes Cricsheet, Wikipedia, and ESPNcricinfo to automatically populate the database with player metadata, high-res images, and T20 stats.
-
-4. **Database**
-   - **Provider:** Supabase (PostgreSQL)
-   - **Core Tables:** `players`, `teams`, `valuations`, `player_stats`.
+<p align="center">
+  <img src="https://img.shields.io/badge/Next.js_16-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js" />
+  <img src="https://img.shields.io/badge/Hono-E36002?style=flat-square&logo=hono&logoColor=white" alt="Hono" />
+  <img src="https://img.shields.io/badge/Cloudflare_Workers-F38020?style=flat-square&logo=cloudflare&logoColor=white" alt="Cloudflare Workers" />
+  <img src="https://img.shields.io/badge/Supabase-3FCF8E?style=flat-square&logo=supabase&logoColor=white" alt="Supabase" />
+  <img src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white" alt="GitHub Actions" />
+</p>
 
 ---
 
-## 📁 Folder Structure
-```text
-cricmarket/
-├── client/                 # Next.js UI
-├── server/                 # Hono Edge API
-├── pipeline/               # Python Scrapers & Seeders
-├── .github/workflows/      # Automated Nightly Scraping Scripts
-└── README.md
+CricMarket tracks the money side of the IPL: what every franchise paid for each player in the 2024, 2025 and 2026 auctions, how much of each team's purse is spent, and each player's T20 numbers alongside their price.
+
+> **Scope today:** IPL only. Prices shown are actual auction or retention prices, not estimated market values.
+
+## Features
+
+- **Player directory:** search and filter every player in the IPL 2026 squads by name, team and role.
+- **Player profiles:** photo, role, nationality, T20 career stats and an auction-price history chart across seasons.
+- **Team purses:** spend and remaining budget for all 10 franchises against the ₹125 crore purse, plus league-wide totals.
+- **Currency switch:** view prices in INR, USD, GBP or AUD.
+- **Draft Room:** sign in, build your own squad within a budget, and track what you've spent.
+- **AI assistant (experimental):** Gemini-generated notes on a player's stats and on your drafted squad's balance and budget.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[GitHub Actions<br/>daily cron] --> B[Python scraper<br/>Playwright + BeautifulSoup]
+    B --> C[(Supabase<br/>PostgreSQL)]
+    C --> D[Hono API<br/>Cloudflare Workers]
+    C --> E[Next.js app<br/>Vercel]
+    D --> E
 ```
-## 🚀 Local Development Setup
-1. **Prerequisites**
-Node.js & pnpm installed
 
-Python 3.11+ installed
+| Layer | Folder | What it does |
+| --- | --- | --- |
+| **Data pipeline** | `pipeline/` | `pipeline.py` collects IPL 2026 squads, player profiles and T20 stats. `financials.py` collects 2024–2026 auction prices and acquisition types (auction, retained, etc.) |
+| **Automation** | `.github/workflows/` | Runs `pipeline.py` every day at 02:00 UTC. `financials.py` is run manually after each auction |
+| **API** | `server/` | Read-only Hono endpoints on Cloudflare Workers: `/api/teams`, `/api/teams/:id`, `/api/players`, `/api/players/:slug` |
+| **Frontend** | `client/` | Next.js App Router with Tailwind CSS and Recharts; Supabase Auth for sign-in and the Draft Room |
+| **Database** | Supabase | `players`, `teams`, `valuations`, `player_stats`, plus `manager_profiles` and `user_squads` for the Draft Room |
 
-A Supabase project (with tables created and RLS configured for read-access)
+Player data and prices come from publicly available Cricbuzz pages.
 
-2. **Environment Variables**
-You will need to set up two separate sets of environment variables to maintain security.
+## Run it locally
 
-For the Hono Backend (server/wrangler.jsonc):
+**Prerequisites:** Node.js, pnpm, Python 3.11+ and a Supabase project with the tables above (read access via RLS).
 
-```
-"vars": {
-  "SUPABASE_URL": "your_project_url",
-  "SUPABASE_ANON_KEY": "your_publishable_key"
-}
-```
-For the Python Pipeline (pipeline/.env):
-(⚠️ NEVER commit this file to GitHub!)
-
-```
-SUPABASE_URL="your_project_url"
-SUPABASE_SERVICE_KEY="your_secret_admin_key"
-```
-3. **Run the Stack**
-A. Seed the Database (Python):
-
-```
+**1. Seed the database**
+```bash
 cd pipeline
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
+python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-python pipeline.py
+playwright install chromium
+python pipeline.py       # squads, profiles, stats
+python financials.py     # auction prices
 ```
-B. Start the API (Hono):
-Open a new terminal tab.
+Create `pipeline/.env` with `SUPABASE_URL` and `SUPABASE_SERVICE_KEY`. Never commit it.
 
-```
+**2. Start the API**
+```bash
 cd server
 pnpm install
-pnpm dev
+pnpm dev                 # http://127.0.0.1:8787
 ```
-# Runs on [http://127.0.0.1:8787](http://127.0.0.1:8787)
-C. Start the Frontend (Next.js):
-Open a third terminal tab.
+Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `server/wrangler.jsonc`.
 
-```
+**3. Start the frontend**
+```bash
 cd client
 npm install
-npm run dev
+npm run dev              # http://localhost:3000
 ```
-# Runs on http://localhost:3000
-🤖 Automated Data Ingestion
-The python scraper is configured to run automatically every day at 02:00 UTC via GitHub Actions. It cross-references Cricsheet's master registry with Wikipedia and Cricinfo to ensure uncapped/rookie players are safely ingested and updated.
+Create `client/.env.local` with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL` (the API above) and `GEMINI_API_KEY` (only needed for the AI assistant).
+
+## Roadmap
+
+- [ ] Estimated player values from performance data, compared with what teams actually paid
+- [ ] Phase-wise stats (powerplay, middle, death) from Cricsheet ball-by-ball data
+- [ ] Earlier auction seasons and more leagues
+
+---
+
+<p align="center">
+  Built by <a href="https://github.com/ishaan-mishraa">Ishaan Mishra</a>
+</p>
