@@ -1,9 +1,12 @@
 import Link from 'next/link';
+import { connection } from 'next/server';
 import MetricCard from '@/components/MetricCard';
 import PlayerCard from '@/components/PlayerCard';
 import { getSeasons, getTeams } from '@/lib/api';
 
 export default async function Dashboard() {
+  // Render per request, so a build never depends on the API being up.
+  await connection();
   const [season] = await getSeasons();
   const teams = await getTeams(season.year);
 
