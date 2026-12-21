@@ -1,47 +1,70 @@
+import Form from 'next/form';
 import Link from 'next/link';
-import MetricCard from '@/components/MetricCard';
+import { Search } from 'lucide-react';
 import PlayerCard from '@/components/PlayerCard';
-import { getSeasons, getTeams } from '@/lib/api';
+import Price from '@/components/Price';
+import PurseBoard from '@/components/PurseBoard';
+import { getPlayers, getSeasons, getTeams } from '@/lib/api';
+import { isAuctionBuy } from '@/lib/players';
+import { toPurse } from '@/lib/purse';
 
-export default async function Dashboard() {
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+export default async function Home() {
   const [season] = await getSeasons();
-  const teams = await getTeams(season.year);
+  const [teams, players] = await Promise.all([getTeams(season.year), getPlayers(season.year)]);
 
-  const purse = teams.reduce((sum, team) => sum + (team.team_seasons[0]?.total_purse ?? 0), 0);
-  const remaining = teams.reduce((sum, team) => sum + (team.team_seasons[0]?.remaining_purse ?? 0), 0);
-  const topPrices = teams
-    .flatMap((team) => team.valuations.map((valuation) => ({ ...valuation, team: team.name })))
-    .filter((valuation) => valuation.players && valuation.actual_price_local)
-    .sort((a, b) => b.actual_price_local! - a.actual_price_local!)
-    .slice(0, 6);
+  const rows = teams.flatMap((team) => {
+    const purse = toPurse(team);
+    return purse ? [{ name: team.name, purse }] : [];
+  });
+  const bought = players.filter(isAuctionBuy);
+  const [topBuy, ...nextBuys] = bought.toSorted((a, b) => (b.price ?? 0) - (a.price ?? 0)).slice(0, 7);
 
   return (
-    <div className="space-y-12 pb-12">
-      <section className="pt-4">
-        <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl">IPL {season.year} auction prices and squads</h1>
-        <p className="mt-4 max-w-2xl text-lg text-zinc-400">
-          What every team paid for every player since 2021, what is left in each purse, and how the players have performed.
-        </p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Link href="/players" className="rounded-lg bg-zinc-100 px-5 py-2.5 font-semibold text-zinc-900 hover:bg-zinc-300">Browse players</Link>
-          <Link href="/teams" className="rounded-lg border border-zinc-700 px-5 py-2.5 font-semibold text-zinc-100 hover:bg-zinc-800">See team purses</Link>
-        </div>
-      </section>
+    <div className="space-y-16">
+      <div className="space-y-8">
+        <section className="flex flex-wrap items-end justify-between gap-6">
+          <div className="max-w-2xl">
+            <h1 className="text-balance text-4xl font-bold tracking-tight sm:text-5xl">
+              IPL {season.year}: {bought.length} players sold for <Price inr={sum(rows.map(({ purse }) => purse.auction))} />
+            </h1>
+            <p className="mt-4 text-pretty text-lg text-zinc-400">
+              See what every team paid for its players, back to 2021, and what is left in each purse.
+            </p>
+          </div>
+          <Form action="/players" role="search" className="relative w-full sm:w-80">
+            <Search aria-hidden className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-zinc-400" />
+            <input
+              type="search" name="search" required aria-label="Search players by name" placeholder="Search for a player"
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-900 py-3 pl-10 pr-3 text-zinc-100 placeholder-zinc-400 transition-colors hover:border-zinc-500"
+            />
+          </Form>
+        </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <MetricCard title="Total purse" inr={purse} note={`${teams.length} teams`} />
-        <MetricCard title="Used" inr={purse - remaining} note="Including retention deductions" />
-        <MetricCard title="Left" inr={remaining} note="After the auction" />
-      </section>
+        {topBuy && (
+          <section>
+            <div className="mb-4 flex items-baseline justify-between gap-4">
+              <h2 className="text-xl font-semibold">Top buys at the auction</h2>
+              <Link href="/players" className="text-sm font-medium text-zinc-400 hover:text-zinc-100">See all players</Link>
+            </div>
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-[minmax(0,2.4fr)_repeat(3,minmax(0,1fr))]">
+              <li className="col-span-2 sm:row-span-2 lg:col-span-1"><PlayerCard player={topBuy} large /></li>
+              {nextBuys.map((player, i) => (
+                // Three columns have room for five cards beside the large one, so the sixth is hidden there.
+                <li key={player.slug} className={i === 5 ? 'sm:max-lg:hidden' : ''}><PlayerCard player={player} /></li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
 
       <section>
-        <h2 className="mb-4 text-xl font-semibold text-zinc-100">Most expensive players, {season.year}</h2>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          {topPrices.map(({ players: player, actual_price_local, team }) => player && (
-            <PlayerCard key={player.slug} slug={player.slug} name={player.name} role={player.role}
-              imageUrl={player.image_url} price={actual_price_local} detail={team} />
-          ))}
-        </div>
+        <h2 className="text-xl font-semibold">What each team has left</h2>
+        <p className="mb-5 mt-1 text-zinc-400">
+          Every team had <Price inr={season.purse} /> to spend. Together they have <Price inr={sum(rows.map(({ purse }) => purse.left))} /> left.
+        </p>
+        <PurseBoard rows={rows} season={season.year} />
       </section>
     </div>
   );

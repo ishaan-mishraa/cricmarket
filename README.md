@@ -22,9 +22,9 @@ CricMarket tracks the money side of the IPL: what every franchise paid for each 
 
 ## Features
 
-- **Player directory:** search every player since 2021 by name, role and season.
-- **Player profiles:** photo, role, IPL and T20 international stats, and the price and team for each season.
-- **Team purses:** published purse, amount left and full squad for every team and season from 2021 to 2027.
+- **Player directory:** search every player since 2021 by name, and filter by season, role, team and country. Search allows for different spellings of the same name.
+- **Player profiles:** photo, country, role, IPL and T20 international stats, and the price and team for each season.
+- **Team pages:** published purse, amount left and the full squad by role, for every team and season from 2021 to 2027.
 - **Currency switch:** view prices in INR, USD, GBP or AUD.
 - **Draft Room:** sign in and build a 15-player squad within the current IPL purse.
 - **AI notes:** Gemini-written notes on a player's stats or your squad, for signed-in users with a daily limit.
@@ -45,10 +45,10 @@ flowchart LR
 | **Data pipeline** | `pipeline/` | Collects squads, auction prices, purses, profiles and stats. Players are matched on their Cricbuzz ID, and nothing is saved if a scrape looks incomplete |
 | **Automation** | `.github/workflows/` | Refreshes the latest season every day at 02:00 UTC, and runs lint, type checks and tests on every pull request |
 | **API** | `server/` | Read-only Hono endpoints on Cloudflare Workers: `/api/seasons`, `/api/teams`, `/api/teams/:id`, `/api/players`, `/api/players/:slug` |
-| **Frontend** | `client/` | Next.js App Router with Tailwind CSS and Recharts; Supabase Auth for sign-in and the Draft Room |
+| **Frontend** | `client/` | Next.js App Router with Tailwind CSS; Supabase Auth for sign-in and the Draft Room |
 | **Database** | Supabase | `players`, `teams`, `team_seasons`, `valuations`, `player_stats`, plus `manager_profiles` and `user_squads` for the Draft Room. Draft rules are enforced in the database (`supabase/migrations/`) |
 
-Player data and prices come from publicly available Cricbuzz pages. A few photos come from Wikimedia Commons and are credited on the player's page.
+Player data and prices come from publicly available Cricbuzz pages. A few photos come from Wikimedia Commons and are credited on the player's page. Flags are from [flag-icons](https://github.com/lipis/flag-icons) (MIT).
 
 ## Run it locally
 

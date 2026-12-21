@@ -49,6 +49,15 @@ def player(cricbuzz_id, name, **extra):
     return {"cricbuzz_id": cricbuzz_id, "name": name, "image_url": None, "stats": {"IPL": {"matches": 5}}, **extra}
 
 
+def test_sync_keeps_a_registered_country_when_only_the_profile_was_loaded():
+    db = FakeDb(teams=[], players=[{"id": "p1", "cricbuzz_id": "5815", "slug": "moises-henriques",
+                                    "name": "Moises Henriques", "nationality": "Australia"}])
+    players = {"5815": player("5815", "Moises Henriques", profile_country="Portugal"),
+               "7": player("7", "New Player", profile_country="Nepal")}
+    pipeline.sync(db, {}, players, [])
+    assert [row["nationality"] for row in db.tables["players"]] == ["Australia", "Nepal"]
+
+
 def test_sync_updates_existing_players_without_duplicating_or_renaming_links():
     db = FakeDb(
         teams=[{"id": "team-lsg", "cricbuzz_id": 966, "name": "Lucknow Super Giants", "league": "IPL"}],

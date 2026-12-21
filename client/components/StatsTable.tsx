@@ -1,42 +1,75 @@
 import type { PlayerStats } from '@/types';
 
-const FORMATS = [
-  { key: 'IPL', title: 'IPL career' },
-  { key: 'T20I', title: 'T20 internationals' },
-];
+type Column = { label: string; row: PlayerStats };
+type Stat = [label: string, value: (row: PlayerStats) => string];
 
+const whole = (value: number) => Number(value).toLocaleString('en-IN');
+// A rate of zero means there is nothing to measure, such as a bowling average with no wickets.
 const rate = (value: number) => (Number(value) > 0 ? Number(value).toFixed(2) : '–');
 
-export default function StatsTable({ stats }: { stats: PlayerStats[] }) {
-  const sections = FORMATS.flatMap(({ key, title }) => {
-    const row = stats.find((entry) => entry.format_or_league === key);
-    return row ? [{ title, row }] : [];
-  });
+const BATTING: Stat[] = [
+  ['Runs', (row) => whole(row.runs)],
+  ['Average', (row) => rate(row.batting_avg)],
+  ['Strike rate', (row) => rate(row.batting_strike_rate)],
+  ['Highest score', (row) => row.highest_score ?? '–'],
+  ['Hundreds', (row) => whole(row.hundreds)],
+  ['Fifties', (row) => whole(row.fifties)],
+  ['Sixes', (row) => whole(row.sixes)],
+];
 
-  if (sections.length === 0) {
-    return (
-      <div className="rounded-2xl border border-zinc-800 p-8 text-center text-zinc-500">
-        No IPL or T20 international matches yet.
-      </div>
-    );
-  }
+const BOWLING: Stat[] = [
+  ['Wickets', (row) => whole(row.wickets)],
+  ['Economy', (row) => rate(row.economy)],
+  ['Average', (row) => rate(row.bowling_avg)],
+  ['Strike rate', (row) => rate(row.bowling_strike_rate)],
+  ['Best figures', (row) => row.best_bowling ?? '–'],
+  ['Four-wicket hauls', (row) => whole(row.four_wicket_hauls)],
+  ['Five-wicket hauls', (row) => whole(row.five_wicket_hauls)],
+];
 
-  return sections.map(({ title, row }) => (
-    <section key={title} className="rounded-2xl border border-zinc-800 bg-zinc-900/20 p-6">
-      <h2 className="text-xl font-semibold text-zinc-100">{title}</h2>
-      <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-zinc-800 bg-zinc-800 sm:grid-cols-4">
-        {[
-          ['Matches', row.matches], ['Runs', row.runs],
-          ['Strike rate', rate(row.batting_strike_rate)], ['Average', rate(row.batting_avg)],
-          ['Wickets', row.wickets], ['Economy', rate(row.economy)],
-          ['Best bowling', row.best_bowling ?? '–'], ['Five-wicket hauls', row.five_wicket_hauls],
-        ].map(([label, value]) => (
-          <div key={label} className="bg-zinc-950 p-4">
-            <dt className="text-sm text-zinc-500">{label}</dt>
-            <dd className="mt-1 text-xl font-bold text-zinc-100">{value}</dd>
-          </div>
+function Table({ title, stats, columns }: { title: string; stats: Stat[]; columns: Column[] }) {
+  return (
+    <table className="w-full border-collapse">
+      <thead>
+        <tr>
+          <th scope="col" className="pb-3 text-left text-xl font-semibold text-zinc-100">{title}</th>
+          {columns.map(({ label }) => <th key={label} scope="col" className="w-20 pb-3 text-right text-sm font-medium text-zinc-400">{label}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {stats.map(([label, value]) => (
+          <tr key={label} className="border-t border-zinc-800">
+            <th scope="row" className="py-2.5 text-left font-normal text-zinc-400">{label}</th>
+            {columns.map((column) => (
+              <td key={column.label} className="py-2.5 text-right font-semibold tabular-nums text-zinc-100">{value(column.row)}</td>
+            ))}
+          </tr>
         ))}
-      </dl>
-    </section>
-  ));
+      </tbody>
+    </table>
+  );
+}
+
+/** Puts the player's main skill first and hides bowling for players who have never taken a wicket. */
+export default function StatsTable({ stats, role }: { stats: PlayerStats[]; role: string | null }) {
+  const columns = [{ key: 'IPL', label: 'IPL' }, { key: 'T20I', label: 'T20I' }].flatMap(({ key, label }) => {
+    const row = stats.find((entry) => entry.format_or_league === key);
+    return row ? [{ label, row }] : [];
+  });
+  if (columns.length === 0) return <p className="text-zinc-400">No IPL or T20 international matches yet.</p>;
+
+  const matches: Stat = ['Matches', (row) => whole(row.matches)];
+  const batting = { title: 'Batting', stats: BATTING };
+  const bowling = { title: 'Bowling', stats: BOWLING };
+  const bowlsFirst = role === 'Bowler' || role === 'Bowling Allrounder';
+  const hasBowled = columns.some(({ row }) => row.wickets > 0);
+  const tables = bowlsFirst ? [bowling, batting] : hasBowled ? [batting, bowling] : [batting];
+
+  return (
+    <div className="grid items-start gap-x-12 gap-y-8 md:grid-cols-2">
+      {tables.map((table, i) => (
+        <Table key={table.title} title={table.title} stats={i === 0 ? [matches, ...table.stats] : table.stats} columns={columns} />
+      ))}
+    </div>
+  );
 }

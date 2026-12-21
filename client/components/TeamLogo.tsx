@@ -1,10 +1,9 @@
 import Image from 'next/image';
-import { teamLogo } from '@/lib/format';
+import { teamLogo } from '@/lib/teams';
 
-export default function TeamLogo({ name }: { name: string }) {
+/** Decorative: always show the team name, or its short form, next to it. */
+export default function TeamLogo({ name, size }: { name: string; size: number }) {
   return (
-    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900 p-1.5">
-      <Image src={teamLogo(name)} alt="" width={44} height={44} className="h-full w-full object-contain" />
-    </div>
+    <Image src={teamLogo(name)} alt="" width={size} height={size} className="shrink-0 object-contain" style={{ width: size, height: size }} />
   );
 }
