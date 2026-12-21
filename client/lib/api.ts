@@ -1,10 +1,13 @@
 import 'server-only';
+import { connection } from 'next/server';
 import type { Player, PlayerPage, Season, Team } from '@/types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 async function request(path: string): Promise<Response> {
   if (!API_URL) throw new Error('NEXT_PUBLIC_API_URL is not defined');
+  // Fetch per request, so a build never depends on the API being up.
+  await connection();
   return fetch(`${API_URL}${path}`, { next: { revalidate: 3600 } });
 }
 
