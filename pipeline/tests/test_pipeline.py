@@ -82,6 +82,15 @@ def test_spelling_variants_become_one_player():
     assert players["51791"]["name"] == "Vaibhav Sooryavanshi"
 
 
+def test_player_missing_from_the_auction_pages_still_gets_a_profile():
+    profile = {"name": "George Linde", "nationality": "South Africa", "image_url": "photo.jpg", "dob": "1991-12-04",
+               "role": "Bowling Allrounder", "batting_style": None, "bowling_style": None, "stats": {"T20I": {"matches": 30}}}
+    players = pipeline.merge_players({2027: [team(1, [row("1")])]}, {"10187": profile})
+    assert set(players) == {"1", "10187"}
+    assert players["10187"]["image_url"] == "photo.jpg"
+    assert players["10187"]["stats"]["T20I"]["matches"] == 30
+
+
 def test_known_duplicate_ids_are_merged():
     seasons = {2025: [team(1, [row("36515", "Digvesh Singh")])]}
     pipeline.apply_aliases(seasons)

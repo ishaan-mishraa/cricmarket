@@ -85,7 +85,7 @@ def apply_aliases(seasons):
 
 def merge_players(seasons, profiles):
     """One record per Cricbuzz ID. The profile wins, then the newest season."""
-    players = {}
+    players = {i: {"cricbuzz_id": i, "image_url": None} for i in profiles}
     for year in sorted(seasons, reverse=True):
         for team in seasons[year]:
             for row in team["players"]:
@@ -170,6 +170,11 @@ def fetch_all(query):
             return rows
 
 
+def stored_player_ids(db):
+    return {row["cricbuzz_id"] for row in fetch_all(
+        lambda: db.table("players").select("id, cricbuzz_id").order("id"))}
+
+
 def upsert(db, table, rows, on_conflict):
     for start in range(0, len(rows), 200):
         db.table(table).upsert(rows[start:start + 200], on_conflict=on_conflict).execute()
@@ -252,8 +257,11 @@ def main():
         print(f"IPL {year}: {len(seasons[year])} teams, {sum(len(t['players']) for t in seasons[year])} players")
 
     apply_aliases(seasons)
-    ids = sorted({row["cricbuzz_id"] for teams in seasons.values() for team in teams for row in team["players"]})
-    profiles, failures = scrape_profiles(fetcher, ids)
+    ids = {row["cricbuzz_id"] for teams in seasons.values() for team in teams for row in team["players"]}
+    if db and args.from_season:
+        # Mid-season replacements can be missing from the auction pages, so refresh stored players too.
+        ids |= stored_player_ids(db)
+    profiles, failures = scrape_profiles(fetcher, sorted(ids))
     print(f"Profiles: {len(profiles)} loaded, {len(failures)} failed")
     for cricbuzz_id, reason in failures.items():
         print(f"  {cricbuzz_id}: {reason}")
