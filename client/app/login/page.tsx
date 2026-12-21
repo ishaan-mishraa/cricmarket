@@ -18,7 +18,7 @@ export default async function Login({
     const supabase = await createClient();
 
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return redirect('/login?message=Could not authenticate user');
+    if (error) return redirect('/login?message=Wrong+email+or+password');
     return redirect('/draft');
   };
 
@@ -35,7 +35,7 @@ export default async function Login({
       options: { emailRedirectTo: `${origin}/auth/callback` },
     });
 
-    if (error) return redirect(`/login?message=${error.message}`);
+    if (error) return redirect(`/login?message=${encodeURIComponent(error.message)}`);
     
     // Automatically create the manager profile after signup
     if (data.user) {
@@ -57,8 +57,8 @@ export default async function Login({
           <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-100 text-zinc-950">
             <Shield className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-50">Manager Portal</h1>
-          <p className="mt-2 text-sm text-zinc-400">Sign in to access your $15M drafting purse.</p>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-50">Sign in to CricMarket</h1>
+          <p className="mt-2 text-sm text-zinc-400">Build your own squad within an IPL purse.</p>
         </div>
 
         <form className="flex flex-col gap-4">
@@ -68,8 +68,11 @@ export default async function Login({
             </label>
             <input
               className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-zinc-100 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-400"
+              id="email"
+              type="email"
+              autoComplete="email"
               name="email"
-              placeholder="manager@cricmarket.com"
+              placeholder="you@example.com"
               required
             />
           </div>
@@ -79,6 +82,7 @@ export default async function Login({
             </label>
             <input
               className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-zinc-100 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-400"
+              id="password"
               type="password"
               name="password"
               placeholder="••••••••"
@@ -103,7 +107,7 @@ export default async function Login({
               formAction={signUp}
               className="w-full rounded-lg border border-zinc-700 bg-transparent px-4 py-3 font-semibold text-zinc-300 transition-colors hover:bg-zinc-800"
             >
-              Create Franchise
+              Create account
             </button>
           </div>
         </form>

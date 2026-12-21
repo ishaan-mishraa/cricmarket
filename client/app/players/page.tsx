@@ -1,92 +1,54 @@
-import Image from 'next/image';
-import Link from 'next/link';
-import { getPlayers } from '@/lib/api';
+import type { Metadata } from 'next';
+import Pagination from '@/components/Pagination';
+import PlayerCard from '@/components/PlayerCard';
 import SearchFilter from '@/components/SearchFilter';
+import { getPlayers, getSeasons } from '@/lib/api';
+import { pickSeason, readPage, readText } from '@/lib/params';
 
-export default async function PlayersPage({
-  searchParams,
-}: {
-  // Next.js 15 requires searchParams to be typed as a Promise
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
-}) {
-  // Await the Promise before extracting values
-  const resolvedParams = await searchParams;
+export const metadata: Metadata = { title: 'Players' };
 
-  // Extract params safely
-  const search = typeof resolvedParams.search === 'string' ? resolvedParams.search : undefined;
-  const role = typeof resolvedParams.role === 'string' ? resolvedParams.role : undefined;
+const PAGE_SIZE = 48;
 
-  // Fetch from the Cloudflare Edge API
-  const data = await getPlayers(48, 0, search, role);
-  const players = data.players;
-  const meta = data.meta;
+export default async function PlayersPage({ searchParams }: PageProps<'/players'>) {
+  const params = await searchParams;
+  const search = readText(params.search);
+  const role = readText(params.role);
+  const page = readPage(params.page);
+  const seasons = await getSeasons();
+  const season = params.season === 'all' ? undefined : pickSeason(params.season, seasons).year;
+
+  const { players, meta } = await getPlayers({ limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE, search, role, season });
+
+  const hrefFor = (target: number) => {
+    const query = new URLSearchParams({ season: String(season ?? 'all'), page: String(target) });
+    if (search) query.set('search', search);
+    if (role) query.set('role', role);
+    return `/players?${query}`;
+  };
 
   return (
-    <div className="space-y-8 pb-12">
-      {/* Page Header */}
-      <div className="border-b border-zinc-800/50 pb-6 pt-4">
-        <h1 className="text-3xl font-bold tracking-tight text-zinc-50">Player Market</h1>
-        <p className="mt-2 text-zinc-400">Browse the elite tier of global cricket talent.</p>
-      </div>
+    <div className="space-y-6 pb-12">
+      <h1 className="pt-4 text-3xl font-bold tracking-tight text-zinc-50">Players</h1>
+      <SearchFilter years={seasons.map(({ year }) => year)} season={String(season ?? 'all')} />
+      <p className="text-sm text-zinc-500">
+        {meta.total} {meta.total === 1 ? 'player' : 'players'}{season ? ` in IPL ${season} squads` : ' since 2021'}
+      </p>
 
-      {/* Interactive Search & Filter Bar */}
-      <SearchFilter />
-
-      {/* Metadata Readout */}
-      <div className="text-sm text-zinc-500">
-        Showing {players.length} of {meta?.total || 0} players
-      </div>
-
-      {/* The Grid */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 lg:gap-6">
-        {players.length === 0 ? (
-          <div className="col-span-full py-12 text-center text-zinc-500">
-            No players found matching your criteria.
-          </div>
-        ) : (
-          players.map((player) => (
-            <Link key={player.id} href={`/players/${player.slug}`}>
-              <div className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-zinc-800/50 bg-zinc-900/40 transition-all duration-300 hover:border-zinc-600 hover:bg-zinc-800/80 hover:shadow-2xl hover:shadow-zinc-900/50">
-                
-                {/* Image Container */}
-                <div className="relative aspect-square w-full overflow-hidden bg-zinc-950">
-                  {player.image_url ? (
-                    <Image
-                      src={player.image_url}
-                      alt={player.name}
-                      fill
-                      sizes="(max-width: 768px) 50vw, (max-width: 1200px) 25vw, 16vw"
-                      className="object-cover object-top transition-transform duration-500 group-hover:scale-110"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-zinc-800">
-                      No Image
-                    </div>
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/80 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-                </div>
-
-                {/* Card Content */}
-                <div className="flex flex-1 flex-col justify-between p-4">
-                  <div>
-                    <h3 className="line-clamp-1 font-semibold text-zinc-100 group-hover:text-white">
-                      {player.name}
-                    </h3>
-                    <p className="mt-1 line-clamp-1 text-xs font-medium text-zinc-400">
-                      {player.role}
-                    </p>
-                  </div>
-                  
-                  <div className="mt-3 flex items-center justify-between border-t border-zinc-800/50 pt-3 text-[10px] uppercase tracking-wider text-zinc-500">
-                    <span>{player.nationality}</span>
-                    <div className="h-2 w-2 rounded-full bg-zinc-700 group-hover:bg-zinc-400 transition-colors" />
-                  </div>
-                </div>
-              </div>
-            </Link>
-          ))
-        )}
-      </div>
+      {players.length === 0 ? (
+        <p className="py-12 text-center text-zinc-500">No players match this search.</p>
+      ) : (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          {players.map((player) => {
+            const latest = [...player.valuations].sort((a, b) => b.year - a.year)[0];
+            return (
+              <PlayerCard key={player.id} slug={player.slug} name={player.name} role={player.role}
+                imageUrl={player.image_url} price={latest?.actual_price_local ?? null}
+                detail={latest && [latest.teams?.name, !season && latest.year].filter(Boolean).join(', ')} />
+            );
+          })}
+        </div>
+      )}
+      <Pagination page={page} pageCount={Math.ceil(meta.total / PAGE_SIZE)} hrefFor={hrefFor} />
     </div>
   );
 }

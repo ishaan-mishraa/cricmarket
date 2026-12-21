@@ -1,282 +1,286 @@
+"""Collect IPL squads, auction prices, purses and player stats, then sync them to Supabase.
+
+    python pipeline.py                          # latest season (what the daily job runs)
+    python pipeline.py --from-season 2021       # backfill every season since 2021
+    python pipeline.py --dry-run out.json       # scrape and check only, no database needed
+
+Players are matched on their Cricbuzz ID, never on their name, so different spellings
+(Sooryavanshi / Suryavanshi) always land on the same person.
+"""
+import argparse
+import json
 import os
-import time
-import re
-import random
-from datetime import datetime
-from bs4 import BeautifulSoup
-from dotenv import load_dotenv
-from supabase import create_client, Client
-from playwright.sync_api import sync_playwright
-from playwright_stealth import Stealth
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timezone
+from pathlib import Path
 
-# --- 1. SETUP & AUTHENTICATION ---
-load_dotenv()
-supabase: Client = create_client(os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_SERVICE_KEY"))
+from cricbuzz import Fetcher, ScrapeError, parse_auction_team, parse_profile, parse_team_ids, slugify
 
-GLOBAL_TOURNAMENTS = [
-    {"league": "IPL", "year": 2026, "url": "https://www.cricbuzz.com/cricket-series/9241/indian-premier-league-2026/squads"}
-]
+FIRST_SEASON = 2021
+MIN_SQUAD = 15           # fewer players than this means the auction hasn't happened yet
+MAX_PROFILE_FAILURES = 0.05
+WORKERS = 6
 
-# --- 2. THE PURE DOM EXTRACTOR ---
-def parse_cricbuzz_player(html_content, cb_id):
-    """Rips data directly from the rendered HTML DOM"""
-    soup = BeautifulSoup(html_content, 'html.parser')
+# Cricbuzz sometimes lists one person under two IDs. Map the wrong ID to the right one.
+ID_ALIASES = {
+    "36515": "1448289",  # Digvesh Singh -> Digvesh Singh Rathi (LSG 2025)
+    "14327": "14696",    # Akash Singh, the LSG left-arm seamer (LSG 2025)
+}
 
-    # 1. Basic Identity
-    name_tag = soup.find('span', class_=re.compile(r'text-xl font-bold'))
-    name = name_tag.text.strip() if name_tag else f"Player_{cb_id}"
-    slug = name.lower().replace(' ', '-')
 
-    # 2. Meta info (Role, Styles, DOB, Nationality)
-    def get_meta(label):
-        lbl_div = soup.find('div', string=re.compile(f'^{label}$', re.I))
-        if lbl_div:
-            val_div = lbl_div.find_next_sibling('div')
-            if val_div: return val_div.text.strip()
-        return None
+# --- Scraping ---
 
-    role = get_meta('Role') or 'Unknown'
-    batting_style = get_meta('Batting Style')
-    bowling_style = get_meta('Bowling Style')
+def scrape_season(fetcher, year):
+    team_ids = parse_team_ids(fetcher.get(f"/cricket-series/ipl-{year}/auction/teams"), year)
+    with ThreadPoolExecutor(WORKERS) as pool:
+        return list(pool.map(
+            lambda team_id: parse_auction_team(
+                fetcher.get(f"/cricket-series/ipl-{year}/auction/teams/{team_id}"), year),
+            team_ids,
+        ))
 
-    # Cricbuzz puts Nationality in a span next to a flag icon
-    nat_tag = soup.find('span', class_=re.compile(r'text-gray-800'))
-    nationality = nat_tag.text.strip() if nat_tag else 'Unknown'
 
-    # Image URL (upgrade low-res to high-res if found)
-    img_tag = soup.find('img', alt=slug)
-    image_url = img_tag['src'] if img_tag and 'src' in img_tag.attrs else None
-    if image_url:
-        image_url = image_url.replace('d=low&p=gthumb', 'd=high&p=det')
+def season_is_complete(teams):
+    return len(teams) >= 8 and all(len(team["players"]) >= MIN_SQUAD for team in teams)
 
-    # Format Date of Birth
-    dob_raw = get_meta('Born')
-    dob = None
-    if dob_raw:
-        match = re.search(r'([A-Za-z]+ \d{1,2}, \d{4})', dob_raw)
-        if match:
-            try:
-                dob = datetime.strptime(match.group(1), '%B %d, %Y').strftime('%Y-%m-%d')
-            except ValueError:
-                pass
 
-    # 3. Stats Tables Extraction
-    stats = {
-        "matches": 0, "innings": 0, "runs": 0, "highest_score": "", "batting_avg": 0.0,
-        "batting_strike_rate": 0.0, "fours": 0, "sixes": 0, "fifties": 0, "hundreds": 0,
-        "wickets": 0, "best_bowling": "", "bowling_avg": 0.0, "economy": 0.0, 
-        "bowling_strike_rate": 0.0, "four_wicket_hauls": 0, "five_wicket_hauls": 0
-    }
+def scrape_latest_season(fetcher):
+    """Next year's auction is held in December, so try next year before this year."""
+    this_year = date.today().year
+    for year in (this_year + 1, this_year):
+        try:
+            teams = scrape_season(fetcher, year)
+        except ScrapeError as exc:
+            print(f"IPL {year}: not available ({exc})")
+            continue
+        if season_is_complete(teams):
+            return year, teams
+        print(f"IPL {year}: squads are not complete yet")
+    raise ScrapeError("No complete season found")
 
-    # Find the career summary tables
-    tables = soup.find_all('table')
-    for table in tables:
-        # Determine if this is Batting or Bowling table based on previous heading
-        prev_heading = table.find_previous('div', string=re.compile(r'Career Summary', re.I))
-        if not prev_heading: continue
-        is_batting = 'Batting' in prev_heading.text
 
-        headers = [th.text.strip().lower() for th in table.find_all('th')]
-        
-        # Determine format column index (Prefer IPL, fallback to T20)
-        format_idx = -1
-        if 'ipl' in headers: format_idx = headers.index('ipl')
-        elif 't20' in headers: format_idx = headers.index('t20')
-        
-        if format_idx == -1: continue
+def scrape_profiles(fetcher, ids):
+    profiles, failures = {}, {}
 
-        def get_stat(row_name, type_cast=int, default=0):
-            for tr in table.find_all('tr'):
-                tds = [td.text.strip() for td in tr.find_all('td')]
-                if tds and tds[0].lower() == row_name.lower():
-                    if len(tds) > format_idx:
-                        val = tds[format_idx].replace('*', '').replace('-', '0').strip()
-                        try:
-                            return type_cast(val) if val else default
-                        except ValueError:
-                            return default
-            return default
+    def load(cricbuzz_id):
+        try:
+            profiles[cricbuzz_id] = parse_profile(fetcher.get(f"/profiles/{cricbuzz_id}/player"))
+        except (ScrapeError, ValueError, KeyError) as exc:
+            failures[cricbuzz_id] = str(exc)
 
-        def get_text_stat(row_name):
-            for tr in table.find_all('tr'):
-                tds = [td.text.strip() for td in tr.find_all('td')]
-                if tds and tds[0].lower() == row_name.lower():
-                    if len(tds) > format_idx:
-                        return tds[format_idx].replace('-', '').strip()
-            return ""
+    with ThreadPoolExecutor(WORKERS) as pool:
+        list(pool.map(load, ids))
+    return profiles, failures
 
-        if is_batting:
-            stats['matches'] = get_stat('Matches')
-            stats['innings'] = get_stat('Innings')
-            stats['runs'] = get_stat('Runs')
-            stats['highest_score'] = get_text_stat('Highest')
-            stats['batting_avg'] = get_stat('Average', float)
-            stats['batting_strike_rate'] = get_stat('SR', float)
-            stats['fours'] = get_stat('Fours')
-            stats['sixes'] = get_stat('Sixes')
-            stats['fifties'] = get_stat('50s')
-            stats['hundreds'] = get_stat('100s')
-        else:
-            stats['wickets'] = get_stat('Wickets')
-            stats['best_bowling'] = get_text_stat('BBI')
-            stats['bowling_avg'] = get_stat('Avg', float)
-            stats['economy'] = get_stat('Eco', float)
-            stats['bowling_strike_rate'] = get_stat('SR', float)
-            stats['four_wicket_hauls'] = get_stat('4w')
-            stats['five_wicket_hauls'] = get_stat('5w')
 
-    return {
-        "cricbuzz_id": cb_id,
-        "name": name,
-        "slug": slug,
-        "nationality": nationality,
-        "dob": dob,
-        "role": role,
-        "batting_style": batting_style,
-        "bowling_style": bowling_style,
-        "image_url": image_url,
-        "stats": stats
-    }
+# --- Combining ---
 
-# --- 3. THE PLAYWRIGHT ENGINE ---
-def run_pipeline():
-    print("==================================================")
-    print("🏏 CRICMARKET: BACKGROUND HARVESTER INITIATED")
-    print("==================================================\n")
+def apply_aliases(seasons):
+    for teams in seasons.values():
+        for team in teams:
+            for row in team["players"]:
+                row["cricbuzz_id"] = ID_ALIASES.get(row["cricbuzz_id"], row["cricbuzz_id"])
 
-    with Stealth().use_sync(sync_playwright()) as p:
-        browser = p.chromium.launch(
-            headless=True, 
-            args=[
-                '--disable-blink-features=AutomationControlled',
-                '--disable-web-security',
-            ]
-        )
-        
-        context = browser.new_context(
-            user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-            viewport={"width": 1920, "height": 1080}
-        )
-        page = context.new_page()
 
-        for tournament in GLOBAL_TOURNAMENTS:
-            league_name = tournament['league']
-            year = tournament['year']
-            hub_url = tournament['url']
-            
-            print(f"\n🌍 NAVIGATING TO {league_name} {year} SQUADS HUB...")
+def merge_players(seasons, profiles):
+    """One record per Cricbuzz ID. The profile wins, then the newest season."""
+    players = {i: {"cricbuzz_id": i, "image_url": None} for i in profiles}
+    for year in sorted(seasons, reverse=True):
+        for team in seasons[year]:
+            for row in team["players"]:
+                player = players.setdefault(row["cricbuzz_id"], {"cricbuzz_id": row["cricbuzz_id"]})
+                for field in ("name", "nationality", "image_url"):
+                    player[field] = player.get(field) or row[field]
+                player["auction_role"] = player.get("auction_role") or row["role"]
+    for cricbuzz_id, player in players.items():
+        profile = profiles.get(cricbuzz_id)
+        if profile:
+            for field in ("name", "nationality", "image_url", "dob", "role", "batting_style", "bowling_style"):
+                player[field] = profile[field] or player.get(field)
+            player["stats"] = profile["stats"]
+    return players
 
-            try:
-                page.goto(hub_url, wait_until="domcontentloaded", timeout=45000)
-                time.sleep(2) 
-                
-                team_nodes = page.locator('div.tb\\:cursor-pointer')
-                team_count = team_nodes.count()
 
-                if team_count == 0:
-                    print(f"⚠️ No teams found. UI might have changed.")
+def add_extra_photos(players):
+    """Fill gaps from photos.json: free-licence photos checked by hand, keyed by Cricbuzz ID."""
+    extra = json.loads((Path(__file__).parent / "photos.json").read_text(encoding="utf-8"))
+    for cricbuzz_id, player in players.items():
+        if not player["image_url"] and cricbuzz_id in extra:
+            player["image_url"] = extra[cricbuzz_id]["url"]
+
+
+ACQUISITION_NAMES = {"sold": "Auction", "rtm": "Right to Match"}
+
+
+def blank_status_meaning(teams):
+    """In most seasons auction buys are marked 'sold' and carried-over players are blank.
+    In mega-auction seasons (2022, 2025) it is the auction buys that are blank."""
+    statuses = {row["status"] for team in teams for row in team["players"]}
+    return "Retained" if "sold" in statuses else "Auction"
+
+
+def build_valuations(seasons):
+    """One price per player per season. If a player is listed twice, the row with a price wins."""
+    valuations = {}
+    for year, teams in seasons.items():
+        blank = blank_status_meaning(teams)
+        for team in teams:
+            for row in team["players"]:
+                status = (row["status"] or "").strip().lower()
+                key = (row["cricbuzz_id"], year)
+                current = valuations.get(key)
+                if current and (current["price"] or 0) >= (row["price"] or 0):
                     continue
+                valuations[key] = {
+                    "cricbuzz_id": row["cricbuzz_id"], "year": year,
+                    "team": team["cricbuzz_id"], "price": row["price"],
+                    "acquisition_type": ACQUISITION_NAMES.get(status, status.title()) or blank,
+                }
+    return list(valuations.values())
 
-                for i in range(team_count):
-                    team_nodes.nth(i).click()
-                    time.sleep(1.5) # Give the grid a moment to update
-                    
-                    team_name = team_nodes.nth(i).locator('span').first.inner_text().strip()
-                    print(f"\n   🛡️ FRANCHISE: {team_name}")
-                    
-                    team_db_res = supabase.table('teams').select('id').eq('name', team_name).execute()
-                    if not team_db_res.data:
-                        insert_res = supabase.table('teams').insert({"name": team_name, "league": league_name}).execute()
-                        team_id = insert_res.data[0]['id']
-                    else:
-                        team_id = team_db_res.data[0]['id']
 
-                    hrefs = page.evaluate("""() => {
-                        return Array.from(document.querySelectorAll('a[href^="/profiles/"]')).map(a => a.href);
-                    }""")
-                    
-                    unique_player_paths = list(set(hrefs))
-                    
-                    for index, player_url in enumerate(unique_player_paths, 1):
-                        match = re.search(r'/profiles/(\d+)/', player_url)
-                        if not match: continue
-                        cb_id = match.group(1)
-                        
-                        print(f"    [{index}/{len(unique_player_paths)}] Syncing ID {cb_id}...", end=" ")
-                        
-                        player_page = context.new_page()
-                        try:
-                            player_page.goto(player_url, wait_until="domcontentloaded", timeout=20000)
-                            
-                            # Just wait for the player's name to render, meaning the DOM is ready
-                            player_page.wait_for_selector('span.text-xl.font-bold', state='attached', timeout=10000)
-                            
-                            p_data = parse_cricbuzz_player(player_page.content(), cb_id)
-                            
-                            if not p_data:
-                                print("❌ FAILED (Data Missing)")
-                                continue
+def check(seasons, profiles, failures):
+    """Stop before writing anything if the scrape looks wrong."""
+    problems = [f"IPL {year}: incomplete squads" for year, teams in seasons.items()
+                if not season_is_complete(teams)]
+    for year, teams in seasons.items():
+        rows = [row for team in teams for row in team["players"]]
+        unpriced = sum(row["price"] is None for row in rows)
+        if rows and unpriced > len(rows) * 0.1:
+            problems.append(f"IPL {year}: {unpriced} of {len(rows)} players have no price")
+    attempted = len(profiles) + len(failures)
+    if attempted and len(failures) > attempted * MAX_PROFILE_FAILURES:
+        problems.append(f"{len(failures)} of {attempted} profiles failed: {list(failures.items())[:3]}")
+    if profiles and not any(profile["stats"] for profile in profiles.values()):
+        problems.append("No stats found on any profile")
+    if problems:
+        raise ScrapeError("; ".join(problems))
 
-                            player_payload = {
-                                "cricbuzz_id": p_data['cricbuzz_id'],
-                                "slug": p_data['slug'], 
-                                "name": p_data['name'], 
-                                "nationality": p_data['nationality'],
-                                "dob": p_data['dob'], 
-                                "role": p_data['role'], 
-                                "batting_style": p_data['batting_style'],
-                                "bowling_style": p_data['bowling_style'], 
-                                "image_url": p_data['image_url'],
-                                "current_estimated_value": 0 
-                            }
-                            # THIS IS LINE 118: It requires the 'slug' column to be UNIQUE in Supabase
-                            p_res = supabase.table('players').upsert(player_payload, on_conflict='slug').execute()
-                            player_db_id = p_res.data[0]['id']
 
-                            # --- FIXED VALUATION LOGIC ---
-                            # Only check if a valuation exists for this year, ignore the team_id for the check
-                            val_check = supabase.table('valuations').select('id').eq('player_id', player_db_id).eq('year', year).execute()
-                            
-                            if not val_check.data:
-                                # Safe default insert including acquisition_type
-                                supabase.table('valuations').insert({
-                                    "player_id": player_db_id, 
-                                    "team_id": team_id, 
-                                    "league": league_name, 
-                                    "year": year, 
-                                    "price_usd": 0,
-                                    "acquisition_type": "Draft"
-                                }).execute()
+# --- Database ---
 
-                            s = p_data['stats']
-                            if s['matches'] > 0: 
-                                stats_payload = {
-                                    "player_id": player_db_id, "format_or_league": "Overall T20",
-                                    "matches": s['matches'], "innings": s['innings'], "runs": s['runs'],
-                                    "highest_score": s['highest_score'], "batting_avg": s['batting_avg'],
-                                    "batting_strike_rate": s['batting_strike_rate'], "fours": s['fours'],
-                                    "sixes": s['sixes'], "fifties": s['fifties'], "hundreds": s['hundreds'],
-                                    "wickets": s['wickets'], "best_bowling": s['best_bowling'],
-                                    "bowling_avg": s['bowling_avg'], "economy": s['economy'],
-                                    "bowling_strike_rate": s['bowling_strike_rate'], "four_wicket_hauls": s['four_wicket_hauls'],
-                                    "five_wicket_hauls": s['five_wicket_hauls']
-                                }
-                                supabase.table('player_stats').upsert(stats_payload, on_conflict='player_id,format_or_league').execute()
-                            
-                            print(f"✅ SECURED ({p_data['name']})")
-                        
-                        except Exception as e:
-                            print(f"❌ DB/LOAD ERROR: {e}")
-                        finally:
-                            player_page.close() 
-                            time.sleep(random.uniform(1.5, 3.5))
+def fetch_all(query):
+    """Read every row. Supabase returns at most 1000 per request."""
+    rows = []
+    while True:
+        page = query().range(len(rows), len(rows) + 999).execute().data
+        rows += page
+        if len(page) < 1000:
+            return rows
 
-            except Exception as e:
-                print(f"❌ Navigation Error on {league_name}: {e}")
-                
-        browser.close()
 
-    print("\n🏁 HEADLESS PIPELINE COMPLETE. DATABASE SEEDED.")
+def stored_player_ids(db):
+    return {row["cricbuzz_id"] for row in fetch_all(
+        lambda: db.table("players").select("id, cricbuzz_id").order("id"))}
+
+
+def upsert(db, table, rows, on_conflict):
+    for start in range(0, len(rows), 200):
+        db.table(table).upsert(rows[start:start + 200], on_conflict=on_conflict).execute()
+
+
+def unique_slug(name, cricbuzz_id, taken):
+    slug = slugify(name)
+    return slug if taken.get(slug, cricbuzz_id) == cricbuzz_id else f"{slug}-{cricbuzz_id}"
+
+
+def sync(db, seasons, players, valuations):
+    # Teams are matched on Cricbuzz ID too: RCB was "Bangalore" until 2024.
+    team_names = {}
+    for year in sorted(seasons):
+        for team in seasons[year]:
+            team_names[team["cricbuzz_id"]] = team["name"]
+    upsert(db, "teams", [{"cricbuzz_id": i, "name": name, "league": "IPL"}
+                         for i, name in team_names.items()], "cricbuzz_id")
+    team_ids = {t["cricbuzz_id"]: t["id"] for t in db.table("teams").select("id, cricbuzz_id").execute().data}
+
+    upsert(db, "team_seasons", [{
+        "team_id": team_ids[team["cricbuzz_id"]], "year": year,
+        "total_purse": team["total_purse"], "remaining_purse": team["remaining_purse"],
+        "retention_spend": team["retention_spend"], "auction_spend": team["auction_spend"],
+    } for year, teams in seasons.items() for team in teams], "team_id,year")
+
+    # Existing players keep their slug so links don't break.
+    existing = {p["cricbuzz_id"]: p for p in fetch_all(
+        lambda: db.table("players").select("*").order("id"))}
+    taken = {p["slug"]: cricbuzz_id for cricbuzz_id, p in existing.items()}
+    rows = []
+    for cricbuzz_id, player in players.items():
+        old = existing.get(cricbuzz_id, {})
+        slug = old.get("slug") or unique_slug(player["name"], cricbuzz_id, taken)
+        taken[slug] = cricbuzz_id
+        row = {"cricbuzz_id": cricbuzz_id, "slug": slug}
+        for field in ("name", "nationality", "dob", "role", "batting_style", "bowling_style"):
+            row[field] = player.get(field) or old.get(field)
+        row["image_url"] = player["image_url"]
+        rows.append(row)
+    upsert(db, "players", rows, "cricbuzz_id")
+    player_ids = {p["cricbuzz_id"]: p["id"] for p in fetch_all(
+        lambda: db.table("players").select("id, cricbuzz_id").order("id"))}
+
+    upsert(db, "valuations", [{
+        "player_id": player_ids[v["cricbuzz_id"]], "team_id": team_ids[v["team"]],
+        "league": "IPL", "year": v["year"], "actual_price_local": v["price"],
+        "original_currency": "INR", "acquisition_type": v["acquisition_type"],
+    } for v in valuations], "player_id,year")
+
+    now = datetime.now(timezone.utc).isoformat()
+    upsert(db, "player_stats", [
+        {"player_id": player_ids[cricbuzz_id], "format_or_league": label, "last_updated": now, **values}
+        for cricbuzz_id, player in players.items() for label, values in player.get("stats", {}).items()
+    ], "player_id,format_or_league")
+    print(f"Synced {len(rows)} players and {len(valuations)} prices")
+
+
+# --- Entry point ---
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--from-season", type=int, help=f"backfill from this season (earliest {FIRST_SEASON})")
+    parser.add_argument("--dry-run", metavar="FILE", help="write the scraped data to FILE instead of the database")
+    args = parser.parse_args()
+
+    db = None
+    if not args.dry_run:
+        from dotenv import load_dotenv
+        from supabase import create_client
+        load_dotenv()
+        db = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
+
+    fetcher = Fetcher()
+    latest, teams = scrape_latest_season(fetcher)
+    seasons = {latest: teams}
+    for year in range(max(args.from_season or latest, FIRST_SEASON), latest):
+        seasons[year] = scrape_season(fetcher, year)
+    for year in sorted(seasons):
+        print(f"IPL {year}: {len(seasons[year])} teams, {sum(len(t['players']) for t in seasons[year])} players")
+
+    apply_aliases(seasons)
+    ids = {row["cricbuzz_id"] for teams in seasons.values() for team in teams for row in team["players"]}
+    if db and args.from_season:
+        # Mid-season replacements can be missing from the auction pages, so refresh stored players too.
+        ids |= stored_player_ids(db)
+    profiles, failures = scrape_profiles(fetcher, sorted(ids))
+    print(f"Profiles: {len(profiles)} loaded, {len(failures)} failed")
+    for cricbuzz_id, reason in failures.items():
+        print(f"  {cricbuzz_id}: {reason}")
+
+    check(seasons, profiles, failures)
+    players = merge_players(seasons, profiles)
+    add_extra_photos(players)
+    valuations = build_valuations(seasons)
+
+    if args.dry_run:
+        with open(args.dry_run, "w", encoding="utf-8") as file:
+            json.dump({"seasons": seasons, "players": players, "valuations": valuations}, file, ensure_ascii=False)
+        print(f"Dry run: wrote {args.dry_run}")
+    else:
+        sync(db, seasons, players, valuations)
+
 
 if __name__ == "__main__":
-    run_pipeline()
+    try:
+        main()
+    except ScrapeError as exc:
+        sys.exit(f"Scrape failed, nothing was saved: {exc}")
