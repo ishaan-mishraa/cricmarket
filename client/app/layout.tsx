@@ -1,53 +1,38 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import Navbar from "@/components/Navbar";
-import { CurrencyProvider } from "@/components/CurrencyProvider"; // 1. Import the new provider
+import { CurrencyProvider } from "@/components/CurrencyProvider";
+import type { Currency } from "@/lib/format";
 import "./globals.css";
 
-// Inter is a beautifully crisp, geometric font that fits our aesthetic
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
-  title: "CricMarket | The Elite Player Analytics Terminal",
-  description: "Advanced cricket player valuations and real-time statistics.",
+  title: { default: "CricMarket: IPL auction prices and squads", template: "%s | CricMarket" },
+  description: "IPL auction prices, squads and team purses for every season since 2021, with IPL and T20 international stats.",
 };
 
-// 2. Server-side fetch for live exchange rates based on INR
-async function getLiveExchangeRates() {
+const FALLBACK_RATES: Record<Currency, number> = { INR: 1, USD: 0.012, GBP: 0.0094, AUD: 0.018 };
+
+async function getExchangeRates(): Promise<Record<Currency, number>> {
   try {
-    // Fetching rates relative to INR. Cached for 1 hour (3600 seconds)
-    const res = await fetch('https://open.er-api.com/v6/latest/INR', {
-      next: { revalidate: 3600 }, 
-    });
-    const data = await res.json();
-    return data.rates; 
+    const res = await fetch('https://open.er-api.com/v6/latest/INR', { next: { revalidate: 3600 } });
+    const { rates } = await res.json();
+    if (!rates?.USD || !rates?.GBP || !rates?.AUD) throw new Error('Incomplete rates');
+    return { INR: 1, USD: rates.USD, GBP: rates.GBP, AUD: rates.AUD };
   } catch (error) {
     console.error("Failed to fetch exchange rates:", error);
-    // Safe fallbacks just in case the API goes down
-    return { INR: 1, USD: 0.012, GBP: 0.0094, AUD: 0.018 }; 
+    return FALLBACK_RATES;
   }
 }
 
-// 3. Make the layout async so we can await the fetch
-export default async function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  
-  // 4. Await the rates before the page renders
-  const liveRates = await getLiveExchangeRates();
-
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className="dark">
       <body className={`${inter.className} min-h-screen bg-zinc-950 text-zinc-50 antialiased`}>
-        {/* 5. Wrap the app and pass down the live rates */}
-        <CurrencyProvider initialRates={liveRates}>
+        <CurrencyProvider rates={await getExchangeRates()}>
           <Navbar />
-          {/* The main wrapper limits width to keep stats readable and centered */}
-          <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-            {children}
-          </main>
+          <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">{children}</main>
         </CurrencyProvider>
       </body>
     </html>

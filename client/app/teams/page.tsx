@@ -1,55 +1,41 @@
-import { getTeams } from '@/lib/api';
+import type { Metadata } from 'next';
+import SeasonTabs from '@/components/SeasonTabs';
 import TeamCard from '@/components/TeamCard';
+import { getSeasons, getTeams } from '@/lib/api';
+import { pickSeason } from '@/lib/params';
 
-export default async function TeamsPage() {
-  // 1. Fetch Teams + 2026 Valuations via your Hono API
-  const teamsData = await getTeams();
+export const metadata: Metadata = { title: 'Teams' };
 
-  const SEASON_YEAR = 2026;
-  const TOTAL_BUDGET = 1250000000; // 125 Crores INR
+export default async function TeamsPage({ searchParams }: PageProps<'/teams'>) {
+  const seasons = await getSeasons();
+  const season = pickSeason((await searchParams).season, seasons);
 
-  // 2. Format the data to easily map to our Client Component
-  const formattedTeams = teamsData?.map((team: any) => {
-    // Isolate only the players active in the current season
-    const currentValuations = team.valuations?.filter((v: any) => v.year === SEASON_YEAR) || [];
-
-    // Crunch the financials using the true INR column
-    const spent = currentValuations.reduce((sum: number, v: any) => sum + (Number(v.actual_price_local) || 0), 0);
-    const remaining = TOTAL_BUDGET - spent;
-
-    // Format the roster and sort by the most expensive players at the top
-    const roster = currentValuations
-      .filter((v: any) => v.players) // Safety check to ensure player data exists
-      .map((v: any) => ({
-        name: v.players.name,
-        role: v.players.role,
-        slug: v.players.slug,
-        price: Number(v.actual_price_local) || 0,
-      }))
-      .sort((a: any, b: any) => b.price - a.price);
-
-    return {
-      id: team.id,
+  // Gujarat and Lucknow joined in 2022, so skip teams with no purse that season.
+  const teams = (await getTeams(season.year)).flatMap((team) => {
+    const purse = team.team_seasons[0];
+    if (!purse) return [];
+    return [{
       name: team.name,
-      league: team.league,
-      budget: TOTAL_BUDGET,
-      spent,
-      remaining,
-      roster,
-    };
-  }) || [];
+      purse: purse.total_purse,
+      remaining: purse.remaining_purse ?? 0,
+      roster: team.valuations
+        .flatMap(({ players: player, actual_price_local }) =>
+          player ? [{ name: player.name, role: player.role, slug: player.slug, price: actual_price_local }] : [])
+        .sort((a, b) => (b.price ?? 0) - (a.price ?? 0)),
+    }];
+  });
 
   return (
-    <div className="min-h-screen bg-zinc-950 p-6 sm:p-12">
-      <div className="mx-auto max-w-7xl">
-        <h1 className="mb-2 text-4xl font-black tracking-tighter text-white">Franchise Hub</h1>
-        <p className="mb-10 text-zinc-400">Track live team budgets, spending, and available purses for the {SEASON_YEAR} season.</p>
-        
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
-          {formattedTeams.map((team: any) => (
-            <TeamCard key={team.id} team={team} />
-          ))}
-        </div>
+    <div className="space-y-6 pb-12">
+      <div className="pt-4">
+        <h1 className="text-3xl font-bold tracking-tight text-zinc-50">Teams, IPL {season.year}</h1>
+        <p className="mt-2 text-zinc-400">
+          Purse left after the auction. It can differ from the sum of player prices because of retention deductions and replacement signings.
+        </p>
+      </div>
+      <SeasonTabs seasons={seasons} current={season.year} />
+      <div className="grid items-start gap-6 md:grid-cols-2 xl:grid-cols-3">
+        {teams.map((team) => <TeamCard key={`${season.year}-${team.name}`} team={team} />)}
       </div>
     </div>
   );

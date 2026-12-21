@@ -1,50 +1,48 @@
-import { Player, Team, PaginatedResponse } from '@/types';
+import 'server-only';
+import type { Player, PlayerPage, Season, Team } from '@/types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
-if (!API_URL) {
-  throw new Error('NEXT_PUBLIC_API_URL is not defined');
+async function request(path: string): Promise<Response> {
+  if (!API_URL) throw new Error('NEXT_PUBLIC_API_URL is not defined');
+  return fetch(`${API_URL}${path}`, { next: { revalidate: 3600 } });
 }
 
-export async function getTeams(): Promise<Team[]> {
-  const res = await fetch(`${API_URL}/teams`, { next: { revalidate: 3600 } });
-  if (!res.ok) throw new Error('Failed to fetch teams');
-  const data = await res.json();
-  return data.teams;
-}
-
-export async function getTeamById(id: string): Promise<any> {
-  const res = await fetch(`${API_URL}/teams/${id}`, { next: { revalidate: 3600 } });
-  if (!res.ok) throw new Error('Failed to fetch team');
-  const data = await res.json();
-  return data.team;
-}
-
-export async function getPlayers(
-  limit: number = 24,
-  offset: number = 0,
-  search?: string,
-  role?: string
-): Promise<PaginatedResponse<Player>> {
-  const params = new URLSearchParams({
-    limit: limit.toString(),
-    offset: offset.toString(),
-  });
-  
-  if (search) params.append('search', search);
-  if (role) params.append('role', role);
-
-  const res = await fetch(`${API_URL}/players?${params.toString()}`, { 
-    cache: 'no-store' // Keep dynamic for search
-  });
-  
-  if (!res.ok) throw new Error('Failed to fetch players');
+async function getJson<T>(path: string): Promise<T> {
+  const res = await request(path);
+  if (!res.ok) throw new Error(`API ${path} returned ${res.status}`);
   return res.json();
 }
 
-export async function getPlayerBySlug(slug: string): Promise<Player> {
-  const res = await fetch(`${API_URL}/players/${slug}`, { next: { revalidate: 3600 } });
-  if (!res.ok) throw new Error('Failed to fetch player');
-  const data = await res.json();
-  return data.player;
+/** Newest season first. */
+export async function getSeasons(): Promise<Season[]> {
+  const { seasons } = await getJson<{ seasons: Season[] }>('/seasons');
+  if (seasons.length === 0) throw new Error('No seasons in the database');
+  return seasons;
+}
+
+export async function getTeams(season: number): Promise<Team[]> {
+  return (await getJson<{ teams: Team[] }>(`/teams?season=${season}`)).teams;
+}
+
+export async function getPlayers(options: {
+  limit: number;
+  offset: number;
+  search?: string;
+  role?: string;
+  season?: number;
+}): Promise<PlayerPage> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(options)) {
+    if (value !== undefined && value !== '') params.set(key, String(value));
+  }
+  return getJson<PlayerPage>(`/players?${params}`);
+}
+
+/** Returns null when the player does not exist. */
+export async function getPlayerBySlug(slug: string): Promise<Player | null> {
+  const res = await request(`/players/${encodeURIComponent(slug)}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Player lookup returned ${res.status}`);
+  return (await res.json()).player;
 }

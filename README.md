@@ -16,24 +16,24 @@
 
 ---
 
-CricMarket tracks the money side of the IPL: what every franchise paid for each player in the 2024, 2025 and 2026 auctions, how much of each team's purse is spent, and each player's T20 numbers alongside their price.
+CricMarket tracks the money side of the IPL: what every franchise paid for each player since 2021, how much of each purse is left, and each player's IPL and T20 international numbers alongside their price.
 
 > **Scope today:** IPL only. Prices shown are actual auction or retention prices, not estimated market values.
 
 ## Features
 
-- **Player directory:** search and filter every player in the IPL 2026 squads by name, team and role.
-- **Player profiles:** photo, role, nationality, T20 career stats and an auction-price history chart across seasons.
-- **Team purses:** spend and remaining budget for all 10 franchises against the ₹125 crore purse, plus league-wide totals.
+- **Player directory:** search every player since 2021 by name, role and season.
+- **Player profiles:** photo, role, IPL and T20 international stats, and the price and team for each season.
+- **Team purses:** published purse, amount left and full squad for every team and season from 2021 to 2027.
 - **Currency switch:** view prices in INR, USD, GBP or AUD.
-- **Draft Room:** sign in, build your own squad within a budget, and track what you've spent.
-- **AI assistant (experimental):** Gemini-generated notes on a player's stats and on your drafted squad's balance and budget.
+- **Draft Room:** sign in and build a 15-player squad within the current IPL purse.
+- **AI notes:** Gemini-written notes on a player's stats or your squad, for signed-in users with a daily limit.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    A[GitHub Actions<br/>daily cron] --> B[Python scraper<br/>Playwright + BeautifulSoup]
+    A[GitHub Actions<br/>daily cron] --> B[Python scraper<br/>Requests + BeautifulSoup]
     B --> C[(Supabase<br/>PostgreSQL)]
     C --> D[Hono API<br/>Cloudflare Workers]
     C --> E[Next.js app<br/>Vercel]
@@ -42,13 +42,13 @@ flowchart LR
 
 | Layer | Folder | What it does |
 | --- | --- | --- |
-| **Data pipeline** | `pipeline/` | `pipeline.py` collects IPL 2026 squads, player profiles and T20 stats. `financials.py` collects 2024–2026 auction prices and acquisition types (auction, retained, etc.) |
-| **Automation** | `.github/workflows/` | Runs `pipeline.py` every day at 02:00 UTC. `financials.py` is run manually after each auction |
-| **API** | `server/` | Read-only Hono endpoints on Cloudflare Workers: `/api/teams`, `/api/teams/:id`, `/api/players`, `/api/players/:slug` |
+| **Data pipeline** | `pipeline/` | Collects squads, auction prices, purses, profiles and stats. Players are matched on their Cricbuzz ID, and nothing is saved if a scrape looks incomplete |
+| **Automation** | `.github/workflows/` | Refreshes the latest season every day at 02:00 UTC, and runs lint, type checks and tests on every pull request |
+| **API** | `server/` | Read-only Hono endpoints on Cloudflare Workers: `/api/seasons`, `/api/teams`, `/api/teams/:id`, `/api/players`, `/api/players/:slug` |
 | **Frontend** | `client/` | Next.js App Router with Tailwind CSS and Recharts; Supabase Auth for sign-in and the Draft Room |
-| **Database** | Supabase | `players`, `teams`, `valuations`, `player_stats`, plus `manager_profiles` and `user_squads` for the Draft Room |
+| **Database** | Supabase | `players`, `teams`, `team_seasons`, `valuations`, `player_stats`, plus `manager_profiles` and `user_squads` for the Draft Room. Draft rules are enforced in the database (`supabase/migrations/`) |
 
-Player data and prices come from publicly available Cricbuzz pages.
+Player data and prices come from publicly available Cricbuzz pages. A few photos come from Wikimedia Commons and are credited on the player's page.
 
 ## Run it locally
 
@@ -59,9 +59,8 @@ Player data and prices come from publicly available Cricbuzz pages.
 cd pipeline
 python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-playwright install chromium
-python pipeline.py       # squads, profiles, stats
-python financials.py     # auction prices
+python pipeline.py --from-season 2021        # every season
+python pipeline.py --dry-run out.json        # scrape without a database
 ```
 Create `pipeline/.env` with `SUPABASE_URL` and `SUPABASE_SERVICE_KEY`. Never commit it.
 
@@ -79,13 +78,13 @@ cd client
 npm install
 npm run dev              # http://localhost:3000
 ```
-Create `client/.env.local` with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL` (the API above) and `GEMINI_API_KEY` (only needed for the AI assistant).
+Create `client/.env.local` with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL` (the API above) and `GEMINI_API_KEY` (only needed for the AI notes).
 
 ## Roadmap
 
 - [ ] Estimated player values from performance data, compared with what teams actually paid
 - [ ] Phase-wise stats (powerplay, middle, death) from Cricsheet ball-by-ball data
-- [ ] Earlier auction seasons and more leagues
+- [ ] Seasons before 2021 and more leagues
 
 ---
 

@@ -1,23 +1,21 @@
 'use client';
 
+import { CURRENCIES, type Currency } from '@/lib/format';
 import { useCurrency } from './CurrencyProvider';
+
+const SYMBOLS: Record<Currency, string> = { INR: '₹', USD: '$', GBP: '£', AUD: '$' };
 
 export default function CurrencySelector() {
   const { currency, setCurrency } = useCurrency();
 
   return (
-    <div className="flex items-center">
-      <select 
-        value={currency} 
-        onChange={(e) => setCurrency(e.target.value as any)}
-        className="cursor-pointer appearance-none rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-1.5 text-sm font-medium text-zinc-300 outline-none transition-colors hover:border-zinc-700 hover:text-zinc-100 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
-        title="Select Currency"
-      >
-        <option value="INR">₹ INR</option>
-        <option value="USD">$ USD</option>
-        <option value="GBP">£ GBP</option>
-        <option value="AUD">$ AUD</option>
-      </select>
-    </div>
+    <select
+      value={currency}
+      onChange={(event) => setCurrency(event.target.value as Currency)}
+      aria-label="Currency"
+      className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-1.5 text-sm font-medium text-zinc-300 transition-colors hover:border-zinc-600"
+    >
+      {CURRENCIES.map((code) => <option key={code} value={code}>{SYMBOLS[code]} {code}</option>)}
+    </select>
   );
 }
