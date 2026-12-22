@@ -25,7 +25,7 @@ export default function SeasonTabs({ years, current, withAll = false }: Props) {
 
   return (
     <nav aria-label="Season" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-      <ul className="flex w-max gap-1 border-b border-zinc-800 sm:w-auto">
+      <ul className="flex w-max gap-1 border-b border-line sm:w-auto">
         {[...years, ...(withAll ? ['all' as const] : [])].map((season) => (
           <li key={season}>
             <Link
@@ -34,7 +34,7 @@ export default function SeasonTabs({ years, current, withAll = false }: Props) {
               scroll={false}
               aria-current={season === current ? 'page' : undefined}
               className={`relative -mb-px block border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors ${
-                season === current ? 'border-emerald-500 text-zinc-50' : 'border-transparent text-zinc-400 hover:text-zinc-100'
+                season === current ? 'border-money text-chalk' : 'border-transparent text-haze hover:text-chalk'
               }`}
             >
               {season === 'all' ? 'All seasons' : season}

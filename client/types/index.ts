@@ -52,6 +52,8 @@ export interface PlayerRow {
   year: number | null;
   price: number | null;
   type: string | null;
+  /** The same player one season earlier: null if they were not in a squad, absent if that season is not loaded. */
+  previous?: { price: number | null; team: string | null } | null;
 }
 
 export interface Player extends Omit<PlayerSummary, 'valuations'> {

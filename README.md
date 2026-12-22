@@ -22,6 +22,8 @@ CricMarket tracks the money side of the IPL: what every franchise paid for each 
 
 ## Features
 
+- **Market map:** every player in the current squads as a tile, sized by price, grouped by team and coloured by how the price changed since the season before.
+- **Search anywhere:** press Ctrl K or / to find any player since 2021.
 - **Player directory:** search every player since 2021 by name, and filter by season, role, team and country. Search allows for different spellings of the same name.
 - **Player profiles:** photo, country, role, IPL and T20 international stats, and the price and team for each season.
 - **Team pages:** published purse, amount left and the full squad by role, for every team and season from 2021 to 2027.

@@ -13,7 +13,7 @@ export default function LinkPending() {
     <>
       <span
         aria-hidden
-        className={`pointer-events-none absolute inset-0 bg-zinc-950/60 transition-opacity ${pending ? 'opacity-100 delay-150' : 'opacity-0'}`}
+        className={`pointer-events-none absolute inset-0 bg-night/60 transition-opacity ${pending ? 'opacity-100 delay-150' : 'opacity-0'}`}
       />
       {pending && createPortal(<span role="progressbar" aria-label="Loading page" className="loading-bar" />, document.body)}
     </>

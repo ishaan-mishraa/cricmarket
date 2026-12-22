@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { splitName } from '@/lib/players';
 import { shortRoleLabel } from '@/lib/roles';
 import { teamStyle } from '@/lib/teams';
 import type { PlayerRow } from '@/types';
@@ -6,39 +7,35 @@ import Flag from './Flag';
 import LinkPending from './LinkPending';
 import PlayerPhoto from './PlayerPhoto';
 import Price from './Price';
+import PriceChangeChip from './PriceChangeChip';
 import TeamLogo from './TeamLogo';
 
-interface Props {
-  player: PlayerRow;
-  /** Fills the height of its grid area. Used for the top buy on the home page. */
-  large?: boolean;
-  showYear?: boolean;
-}
-
-export default function PlayerCard({ player, large = false, showYear = false }: Props) {
-  const { color, ink } = teamStyle(player.team);
+export default function PlayerCard({ player, showYear = false }: { player: PlayerRow; showYear?: boolean }) {
+  const [first, last] = splitName(player.name);
+  const { color } = teamStyle(player.team);
   return (
     // One list can show dozens of links, so load a page only when it is chosen.
-    <Link prefetch={false} href={`/players/${player.slug}`} className="relative flex h-full flex-col overflow-hidden rounded-lg bg-zinc-900 transition-colors hover:bg-zinc-800">
-      <span className={`relative block w-full ${large ? 'aspect-[4/3] sm:aspect-auto sm:min-h-0 sm:flex-1' : 'aspect-square'}`}>
-        <PlayerPhoto
-          name={player.name} src={player.imageUrl} team={player.team} preload={large}
-          sizes={large ? '512px' : '(max-width: 640px) 50vw, 200px'}
-          textClass={large ? 'text-8xl' : 'text-4xl'}
-        />
-      </span>
-      <span className={`truncate font-semibold ${large ? 'px-5 py-3 text-2xl' : 'px-3 py-1.5 text-sm'}`} style={{ backgroundColor: color, color: ink }}>
-        {player.name}
-      </span>
-      <span className={`flex items-center justify-between gap-2 ${large ? 'px-5 py-4' : 'px-3 py-2.5'}`}>
-        <span className="min-w-0">
-          <span className={`block font-bold text-emerald-400 ${large ? 'text-4xl' : 'text-lg leading-6'}`}><Price inr={player.price} /></span>
-          <span className={`flex items-center gap-1.5 text-zinc-400 ${large ? 'mt-1' : 'text-xs'}`}>
-            <Flag country={player.nationality} width={large ? 20 : 16} />
-            <span className="truncate">{shortRoleLabel(player.role)}{showYear && player.year && `, ${player.year}`}</span>
+    <Link prefetch={false} href={`/players/${player.slug}`} className="group relative flex h-full flex-col overflow-hidden rounded-xl bg-raised ring-1 ring-line transition hover:-translate-y-0.5 hover:ring-dim motion-reduce:hover:translate-y-0">
+      <span className="relative block aspect-square w-full">
+        <PlayerPhoto name={player.name} src={player.imageUrl} team={player.team} sizes="(max-width: 640px) 50vw, 200px" />
+        {player.team && (
+          <span className="absolute left-2 top-2 rounded-full bg-night/80 p-1 backdrop-blur-sm">
+            <TeamLogo name={player.team} size={26} />
           </span>
+        )}
+      </span>
+      <span aria-hidden className="h-1 w-full" style={{ backgroundColor: color }} />
+      <span className="flex flex-1 flex-col px-3 pb-3 pt-2">
+        <span className="truncate text-xs text-haze">{first || '\u00a0'}</span>
+        <span className="display truncate text-[1.65rem] leading-[1.05] tracking-wide">{last}</span>
+        <span className="mt-auto flex items-end justify-between gap-2 pt-2">
+          <span className="font-display text-xl font-bold leading-none text-money"><Price inr={player.price} /></span>
+          <PriceChangeChip player={player} />
         </span>
-        {player.team && <TeamLogo name={player.team} size={large ? 64 : 36} />}
+        <span className="mt-2 flex items-center gap-1.5 text-xs text-haze">
+          <Flag country={player.nationality} />
+          <span className="truncate">{shortRoleLabel(player.role)}{showYear && player.year && `, ${player.year}`}</span>
+        </span>
       </span>
       <LinkPending />
     </Link>

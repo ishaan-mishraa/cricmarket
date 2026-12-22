@@ -16,9 +16,9 @@ export interface PurseSegment {
 
 /** Money already spent is grey. Money still available is green. */
 export const PURSE_TONES: Record<PurseSegment['tone'], string> = {
-  before: 'bg-zinc-500',
-  auction: 'bg-zinc-300',
-  left: 'bg-emerald-500',
+  before: 'bg-spent',
+  auction: 'bg-haze',
+  left: 'bg-money',
 };
 
 export const purseSegments = ({ before, auction, left }: Purse): PurseSegment[] => [

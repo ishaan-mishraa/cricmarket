@@ -59,12 +59,12 @@ export default function PlayerBrowser({ players, season }: { players: PlayerRow[
     <div className="space-y-5">
       <form role="search" onSubmit={(event) => event.preventDefault()} className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3 xl:grid-cols-[minmax(0,1fr)_repeat(4,11.5rem)]">
         <div className="relative col-span-2 md:col-span-4 xl:col-span-1">
-          <Search aria-hidden className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-zinc-400" />
+          <Search aria-hidden className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-haze" />
           <input
             ref={searchBox} type="search" name="search" aria-label="Search players by name" placeholder="Search by name"
             defaultValue={search} onChange={(event) => update({ search: event.target.value })}
             autoComplete="off" spellCheck={false}
-            className="w-full rounded-lg border border-zinc-800 bg-zinc-900 py-2.5 pl-10 pr-3 text-zinc-100 placeholder-zinc-400 transition-colors hover:border-zinc-600"
+            className="w-full rounded-lg border border-line bg-raised py-2.5 pl-10 pr-3 text-chalk placeholder-dim transition-colors hover:border-dim"
           />
         </div>
         <Select label="Role" value={role} onChange={(event) => update({ role: event.target.value })}>
@@ -84,20 +84,20 @@ export default function PlayerBrowser({ players, season }: { players: PlayerRow[
         </Select>
       </form>
 
-      <div className="flex items-center justify-between gap-4 text-sm text-zinc-400">
+      <div className="flex items-center justify-between gap-4 text-sm text-haze">
         <p aria-live="polite">
-          <span className="font-semibold text-zinc-100">{results.length}</span> {results.length === 1 ? 'player' : 'players'}
+          <span className="font-semibold text-chalk">{results.length}</span> {results.length === 1 ? 'player' : 'players'}
           {season ? ` in IPL ${season}` : ' since 2021, at their latest price'}
         </p>
         {(search || role || team || country) && (
-          <button type="button" onClick={clear} className="font-medium text-zinc-100 underline underline-offset-4 hover:text-emerald-400">Clear filters</button>
+          <button type="button" onClick={clear} className="font-medium text-chalk underline underline-offset-4 hover:text-money">Clear filters</button>
         )}
       </div>
 
       {results.length === 0 ? (
         <div className="py-16 text-center">
-          <p className="font-semibold text-zinc-100">No players match</p>
-          <p className="mt-1 text-zinc-400">{season ? 'Check the spelling, or choose All seasons above to include past players.' : 'Check the spelling or clear the filters.'}</p>
+          <p className="font-semibold text-chalk">No players match</p>
+          <p className="mt-1 text-haze">{season ? 'Check the spelling, or choose All seasons above to include past players.' : 'Check the spelling or clear the filters.'}</p>
         </div>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
@@ -109,7 +109,7 @@ export default function PlayerBrowser({ players, season }: { players: PlayerRow[
 
       {results.length > shown && (
         <div className="pt-3 text-center">
-          <button type="button" onClick={() => update({ show: String(shown + PAGE_SIZE) })} className="rounded-lg border border-zinc-700 px-6 py-2.5 font-semibold text-zinc-100 transition-colors hover:border-zinc-500 hover:bg-zinc-900">
+          <button type="button" onClick={() => update({ show: String(shown + PAGE_SIZE) })} className="rounded-lg border border-line px-6 py-2.5 font-semibold text-chalk transition-colors hover:border-dim hover:bg-raised">
             Show {Math.min(PAGE_SIZE, results.length - shown)} more
           </button>
         </div>

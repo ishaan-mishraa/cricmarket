@@ -1,7 +1,26 @@
 @import "tailwindcss";
 
-@theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+/* Floodlit: an IPL ground at night. Indigo sky, white floodlights, team colours, and green for money. */
+@theme {
+  --color-night: #0e0b22;
+  --color-raised: #161232;
+  --color-high: #201a45;
+  --color-line: #2b2459;
+  --color-chalk: #f5f3ff;
+  --color-haze: #aba5d3;
+  --color-dim: #8a84b8;
+  --color-money: #34d399;
+  --color-violet: #a78bfa;
+  /* Price change, checked for colour blindness: up and down are a warm and cool pair, new is separate. */
+  --color-up: #0d9488;
+  --color-down: #ea580c;
+  --color-new: #7c3aed;
+  --color-same: #3f3a6b;
+  /* Purse already spent before the auction, darker than spending at the auction. */
+  --color-spent: #5b5497;
+
+  --font-sans: var(--font-anek), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-shoulders), var(--font-anek), ui-sans-serif, sans-serif;
 }
 
 @layer base {
@@ -9,29 +28,38 @@
     color-scheme: dark;
   }
 
+  body {
+    font-variation-settings: "wdth" 96;
+  }
+
   :focus-visible {
-    outline: 2px solid var(--color-emerald-400);
+    outline: 2px solid var(--color-violet);
     outline-offset: 2px;
   }
 
   ::selection {
-    background-color: var(--color-zinc-100);
-    color: var(--color-zinc-900);
+    background-color: var(--color-violet);
+    color: var(--color-night);
   }
+}
+
+@utility display {
+  font-family: var(--font-display);
+  font-variation-settings: "opsz" 72;
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 0.92;
 }
 
 ::-webkit-scrollbar {
   width: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--color-zinc-950);
+  background: var(--color-night);
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--color-zinc-800);
+  background: var(--color-line);
   border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-zinc-700);
 }
 
 /* Shown while a clicked link loads. It slows down as it goes, because the finish time is unknown. */
@@ -40,7 +68,7 @@
   inset: 0 0 auto;
   z-index: 60;
   height: 3px;
-  background-color: var(--color-emerald-400);
+  background-color: var(--color-money);
   transform-origin: left;
   animation: loading-bar 8s cubic-bezier(0.05, 0.7, 0.1, 1) 150ms both;
 }
@@ -57,5 +85,37 @@
 @media (prefers-reduced-motion: reduce) {
   .loading-bar {
     animation-duration: 1ms;
+  }
+}
+
+/* Market map tiles show a label, a price or a photo only when there is room for it. */
+.map-tile,
+.map-team {
+  container-type: size;
+}
+.map-label,
+.map-price,
+.map-photo,
+.map-team-name {
+  display: none;
+}
+@container (min-width: 54px) and (min-height: 28px) {
+  .map-label {
+    display: block;
+  }
+}
+@container (min-width: 54px) and (min-height: 44px) {
+  .map-price {
+    display: block;
+  }
+}
+@container (min-width: 96px) and (min-height: 104px) {
+  .map-photo {
+    display: block;
+  }
+}
+@container (min-width: 44px) {
+  .map-team-name {
+    display: inline;
   }
 }

@@ -3,6 +3,7 @@ import PlayerBrowser from '@/components/PlayerBrowser';
 import SeasonTabs from '@/components/SeasonTabs';
 import { getPlayers, getSeasons } from '@/lib/api';
 import { pickSeason } from '@/lib/params';
+import { withPrevious } from '@/lib/players';
 
 export const metadata: Metadata = { title: 'Players' };
 
@@ -13,9 +14,11 @@ export default async function PlayersPage({ searchParams }: PageProps<'/players'
 
   return (
     <div className="space-y-5">
-      <h1 className="text-3xl font-bold tracking-tight">Players</h1>
+      <h1 className="display text-6xl sm:text-7xl">Players</h1>
       <SeasonTabs years={seasons.map(({ year }) => year)} current={season ?? 'all'} withAll />
-      <PlayerBrowser players={await getPlayers(season)} season={season} />
+      <PlayerBrowser season={season} players={season && seasons.some(({ year }) => year === season - 1)
+        ? withPrevious(...(await Promise.all([getPlayers(season), getPlayers(season - 1)])))
+        : await getPlayers(season)} />
     </div>
   );
 }

@@ -25,8 +25,8 @@ export default async function TeamsPage({ searchParams }: PageProps<'/teams'>) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Teams</h1>
-        <p className="mt-2 max-w-prose text-zinc-400">
+        <h1 className="display text-6xl sm:text-7xl">Teams</h1>
+        <p className="mt-2 max-w-prose text-haze">
           How each team used its <Price inr={season.purse} /> purse for IPL {season.year}. Choose a team to see its squad.
         </p>
       </div>

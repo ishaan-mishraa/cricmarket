@@ -25,33 +25,33 @@ export default function PurseBoard({ rows, season }: { rows: BoardRow[]; season:
   return (
     <div>
       <PurseLegend segments={purseSegments(sorted[0].purse)} />
-      <div aria-hidden className={`mt-5 hidden pb-2 text-sm text-zinc-400 md:grid ${columns}`}>
+      <div aria-hidden className={`mt-5 hidden pb-2 text-sm text-haze md:grid ${columns}`}>
         <span className="col-span-2">Team</span>
         <span>Purse</span>
         <span className="text-right">Left</span>
         {detailed && <><span className="hidden xl:block">Squad</span><span className="hidden xl:block">Highest paid</span></>}
       </div>
-      <ul className="mt-4 divide-y divide-zinc-800 border-y border-zinc-800 md:mt-0">
+      <ul className="mt-4 divide-y divide-line border-y border-line md:mt-0">
         {sorted.map(({ name, purse, squad }) => (
           <li key={name}>
             <Link
               prefetch={false}
               href={`/teams/${teamSlug(name)}?season=${season}`}
-              className={`relative grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 py-3.5 transition-colors hover:bg-zinc-900 ${columns}`}
+              className={`relative grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 py-3.5 transition-colors hover:bg-raised ${columns}`}
             >
               <TeamLogo name={name} size={40} />
-              <span className="font-semibold text-zinc-100">{name}</span>
-              <span className="text-right font-semibold tabular-nums text-zinc-100 md:order-1">
-                <Price inr={purse.left} /><span className="font-normal text-zinc-400 md:sr-only"> left</span>
+              <span className="font-semibold text-chalk">{name}</span>
+              <span className="text-right font-semibold tabular-nums text-chalk md:order-1">
+                <Price inr={purse.left} /><span className="font-normal text-haze md:sr-only"> left</span>
               </span>
               <span className="col-span-3 md:col-span-1"><PurseBar segments={purseSegments(purse)} /></span>
               {squad && (
                 <>
-                  <span className="hidden text-sm text-zinc-400 xl:order-2 xl:block">
-                    <span className="block text-zinc-200">{squad.players} players</span>{squad.overseas} overseas
+                  <span className="hidden text-sm text-haze xl:order-2 xl:block">
+                    <span className="block text-chalk">{squad.players} players</span>{squad.overseas} overseas
                   </span>
-                  <span className="hidden min-w-0 text-sm text-zinc-400 xl:order-3 xl:block">
-                    {squad.top && <><span className="block truncate text-zinc-200">{squad.top.name}</span><Price inr={squad.top.price} /></>}
+                  <span className="hidden min-w-0 text-sm text-haze xl:order-3 xl:block">
+                    {squad.top && <><span className="block truncate text-chalk">{squad.top.name}</span><Price inr={squad.top.price} /></>}
                   </span>
                 </>
               )}

@@ -9,27 +9,27 @@ export default function AISquadReview() {
   const [pending, startTransition] = useTransition();
 
   return (
-    <section className="border-t border-zinc-800 pt-8">
+    <section className="border-t border-line pt-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-zinc-100">AI squad review</h2>
-          <p className="mt-1 text-zinc-400">Written by Gemini from your squad&apos;s stats. It can be wrong.</p>
+          <h2 className="text-xl font-semibold text-chalk">AI squad review</h2>
+          <p className="mt-1 text-haze">Written by Gemini from your squad&apos;s stats. It can be wrong.</p>
         </div>
         <button
           onClick={() => startTransition(async () => setResult(await generateSquadReview()))}
           disabled={pending}
-          className="rounded-lg border border-zinc-700 px-5 py-2.5 font-semibold text-zinc-100 transition-colors hover:bg-zinc-900 disabled:opacity-60"
+          className="rounded-lg border border-line px-5 py-2.5 font-semibold text-chalk transition-colors hover:bg-raised disabled:opacity-60"
         >
           {pending ? 'Writing...' : 'Review my squad'}
         </button>
       </div>
       <div aria-live="polite">
-        {result && !result.ok && <p className="mt-4 text-sm text-rose-400">{result.error}</p>}
+        {result && !result.ok && <p className="mt-4 text-sm text-down">{result.error}</p>}
         {result?.ok && (
-          <div className="mt-5 max-w-prose space-y-3 leading-relaxed text-zinc-300">
+          <div className="mt-5 max-w-prose space-y-3 leading-relaxed text-haze">
             {result.data.split('\n').filter((line) => line.trim()).map((line, i) => (
               <p key={i}>
-                {line.split('**').map((text, j) => (j % 2 ? <strong key={j} className="text-zinc-100">{text}</strong> : text))}
+                {line.split('**').map((text, j) => (j % 2 ? <strong key={j} className="text-chalk">{text}</strong> : text))}
               </p>
             ))}
           </div>
