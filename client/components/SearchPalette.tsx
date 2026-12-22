@@ -65,7 +65,10 @@ export default function SearchPalette() {
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      dialog.current?.close();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
       setActive((current) => (results.length ? (current + step + results.length) % results.length : 0));
@@ -86,7 +89,8 @@ export default function SearchPalette() {
         <div className="flex items-center gap-3 border-b border-line px-4">
           <Search aria-hidden className="h-5 w-5 shrink-0 text-haze" />
           <input
-            autoFocus type="search" value={query} placeholder="Search any player since 2021"
+            // A plain text box, because a search box spends the first Escape on clearing itself.
+            autoFocus type="text" enterKeyHint="go" value={query} placeholder="Search any player since 2021"
             role="combobox" aria-expanded={results.length > 0} aria-controls="search-results" aria-autocomplete="list"
             aria-activedescendant={results[active] ? `result-${results[active].slug}` : undefined}
             onChange={(event) => { setQuery(event.target.value); setActive(0); }} onKeyDown={onKeyDown}
