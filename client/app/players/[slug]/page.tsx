@@ -19,6 +19,9 @@ import { getSquad, MAX_SQUAD, totalSpent } from '@/lib/squad';
 import { teamSlug, teamTint } from '@/lib/teams';
 import { createClient } from '@/utils/supabase/server';
 
+// The AI notes run here. Gemini gets at most a few attempts, so a minute is plenty.
+export const maxDuration = 60;
+
 export async function generateMetadata({ params }: PageProps<'/players/[slug]'>): Promise<Metadata> {
   const player = await getPlayerBySlug((await params).slug);
   return { title: player?.name ?? 'Player not found' };

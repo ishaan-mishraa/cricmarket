@@ -13,6 +13,9 @@ import { getSquad, MAX_SQUAD, totalSpent } from '@/lib/squad';
 import { teamStyle } from '@/lib/teams';
 import { createClient } from '@/utils/supabase/server';
 
+// The AI notes run here. Gemini gets at most a few attempts, so a minute is plenty.
+export const maxDuration = 60;
+
 export const metadata: Metadata = { title: 'Draft Room' };
 
 export default async function DraftRoom() {

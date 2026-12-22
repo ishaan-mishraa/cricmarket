@@ -1,9 +1,7 @@
 import 'server-only';
-import { GoogleGenAI } from '@google/genai';
 import { createClient } from '@/utils/supabase/server';
+import { generateText, isBusy } from './gemini';
 import type { AiResult, PlayerStats } from '@/types';
-
-const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
 
 /** Check sign-in and the daily limit, then ask Gemini. */
 export async function askGemini<T>(
@@ -26,10 +24,10 @@ export async function askGemini<T>(
   if (!allowed) return { ok: false, error: 'Daily AI limit reached. Please try again tomorrow.' };
 
   try {
-    const response = await new GoogleGenAI({ apiKey }).models.generateContent({ model: MODEL, contents: prompt, config });
-    return { ok: true, data: parse(response.text ?? '') };
+    return { ok: true, data: parse(await generateText({ apiKey, prompt, config })) };
   } catch (cause) {
     console.error('Gemini request failed:', cause);
+    if (isBusy(cause)) return { ok: false, error: 'Gemini is busy right now. Please try again in a minute.' };
     return { ok: false, error: 'The AI assistant could not answer. Please try again.' };
   }
 }

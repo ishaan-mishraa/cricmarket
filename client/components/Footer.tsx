@@ -9,8 +9,7 @@ export default function Footer() {
           <a href="https://www.exchangerate-api.com" className={link}>rates by Exchange Rate API</a>.
         </p>
         <p>
-          Built by <a href="https://ishaanm.dev" className={link}>Ishaan Mishra</a>. The{' '}
-          <a href="https://github.com/ishaan-mishraa/cricmarket" className={link}>code is on GitHub</a>.
+          Built by <a href="https://ishaanm.dev" className={link}>Ishaan Mishra</a>.
         </p>
       </div>
     </footer>
