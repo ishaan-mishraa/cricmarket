@@ -84,7 +84,7 @@ def apply_aliases(seasons):
 
 
 def merge_players(seasons, profiles):
-    """One record per Cricbuzz ID. The profile wins, then the newest season."""
+    """One record per Cricbuzz ID. The profile wins, except for the country, then the newest season."""
     players = {i: {"cricbuzz_id": i, "image_url": None} for i in profiles}
     for year in sorted(seasons, reverse=True):
         for team in seasons[year]:
@@ -96,8 +96,10 @@ def merge_players(seasons, profiles):
     for cricbuzz_id, player in players.items():
         profile = profiles.get(cricbuzz_id)
         if profile:
-            for field in ("name", "nationality", "image_url", "dob", "role", "batting_style", "bowling_style"):
+            for field in ("name", "image_url", "dob", "role", "batting_style", "bowling_style"):
                 player[field] = profile[field] or player.get(field)
+            # Profiles sometimes give a birthplace. The auction page has the country a player is registered under.
+            player["profile_country"] = profile["nationality"]
             player["stats"] = profile["stats"]
     return players
 
@@ -113,19 +115,22 @@ def add_extra_photos(players):
 ACQUISITION_NAMES = {"sold": "Auction", "rtm": "Right to Match"}
 
 
-def blank_status_meaning(teams):
-    """In most seasons auction buys are marked 'sold' and carried-over players are blank.
-    In mega-auction seasons (2022, 2025) it is the auction buys that are blank."""
-    statuses = {row["status"] for team in teams for row in team["players"]}
-    return "Retained" if "sold" in statuses else "Auction"
+def blank_status_meaning(team):
+    """Cricbuzz leaves one group in each squad unmarked. If auction buys are marked 'sold',
+    the unmarked players were retained. If retained or drafted players are marked, the
+    unmarked players were auction buys. This differs between teams in the same season."""
+    statuses = {row["status"] for row in team["players"]}
+    if "sold" not in statuses and statuses & {"retained", "drafted"}:
+        return "Auction"
+    return "Retained"
 
 
 def build_valuations(seasons):
     """One price per player per season. If a player is listed twice, the row with a price wins."""
     valuations = {}
     for year, teams in seasons.items():
-        blank = blank_status_meaning(teams)
         for team in teams:
+            blank = blank_status_meaning(team)
             for row in team["players"]:
                 status = (row["status"] or "").strip().lower()
                 key = (row["cricbuzz_id"], year)
@@ -211,8 +216,9 @@ def sync(db, seasons, players, valuations):
         slug = old.get("slug") or unique_slug(player["name"], cricbuzz_id, taken)
         taken[slug] = cricbuzz_id
         row = {"cricbuzz_id": cricbuzz_id, "slug": slug}
-        for field in ("name", "nationality", "dob", "role", "batting_style", "bowling_style"):
+        for field in ("name", "dob", "role", "batting_style", "bowling_style"):
             row[field] = player.get(field) or old.get(field)
+        row["nationality"] = player.get("nationality") or old.get("nationality") or player.get("profile_country")
         row["image_url"] = player["image_url"]
         rows.append(row)
     upsert(db, "players", rows, "cricbuzz_id")

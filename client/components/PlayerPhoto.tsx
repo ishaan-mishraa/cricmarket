@@ -3,30 +3,34 @@
 import Image from 'next/image';
 import { useState } from 'react';
 import { initials } from '@/lib/format';
+import { teamTint } from '@/lib/teams';
 
 interface Props {
   name: string;
   src: string | null;
   sizes: string;
+  team?: string | null;
+  /** Leave empty where the name is already written next to the photo. */
+  alt?: string;
   preload?: boolean;
   textClass?: string;
 }
 
-/** Fills its parent, which must be positioned. Shows initials when there is no photo or it fails to load. */
-export default function PlayerPhoto({ name, src, sizes, preload, textClass = 'text-3xl' }: Props) {
+/** Fills its parent, which must be positioned. Shows initials on the team colour when there is no photo. */
+export default function PlayerPhoto({ name, src, sizes, team, alt = '', preload, textClass = 'text-4xl' }: Props) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
   if (!src || src === failedSrc) {
     return (
-      <div role="img" aria-label={name} className={`absolute inset-0 flex items-center justify-center bg-zinc-800 font-semibold text-zinc-400 ${textClass}`}>
+      <span aria-hidden className={`absolute inset-0 flex items-center justify-center font-bold text-white/75 ${textClass}`} style={{ backgroundColor: teamTint(team, 34) }}>
         {initials(name)}
-      </div>
+      </span>
     );
   }
   return (
     <Image
       src={src}
-      alt={name}
+      alt={alt}
       fill
       sizes={sizes}
       preload={preload}

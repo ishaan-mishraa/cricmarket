@@ -7,7 +7,7 @@ type Bindings = {
   SUPABASE_ANON_KEY: string
 }
 
-const MAX_LIMIT = 100
+const MAX_LIMIT = 1000 // Supabase returns at most this many rows at once
 
 const app = new Hono<{ Bindings: Bindings }>()
 

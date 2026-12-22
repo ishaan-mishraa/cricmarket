@@ -91,6 +91,14 @@ def test_player_missing_from_the_auction_pages_still_gets_a_profile():
     assert players["10187"]["stats"]["T20I"]["matches"] == 30
 
 
+def test_country_comes_from_the_auction_registration_not_the_birthplace():
+    profile = {"name": "Moises Henriques", "nationality": "Portugal", "image_url": None, "dob": None,
+               "role": None, "batting_style": None, "bowling_style": None, "stats": {}}
+    listed = {**row("5815", "Moises Henriques"), "nationality": "Australia"}
+    players = pipeline.merge_players({2021: [team(1, [listed])]}, {"5815": profile})
+    assert players["5815"]["nationality"] == "Australia"
+
+
 def test_known_duplicate_ids_are_merged():
     seasons = {2025: [team(1, [row("36515", "Digvesh Singh")])]}
     pipeline.apply_aliases(seasons)
@@ -103,11 +111,16 @@ def test_price_stays_with_the_team_that_paid_it():
     assert {v["year"]: v["team"] for v in pipeline.build_valuations(seasons)} == {2025: 63, 2026: 61}
 
 
-def test_blank_status_depends_on_the_season():
-    normal = {2026: [team(1, [row("1", status="sold"), row("2")])]}
-    mega = {2025: [team(1, [row("1", status="retained"), row("2")])]}
-    assert [v["acquisition_type"] for v in pipeline.build_valuations(normal)] == ["Auction", "Retained"]
-    assert [v["acquisition_type"] for v in pipeline.build_valuations(mega)] == ["Retained", "Auction"]
+def test_blank_status_is_read_per_team():
+    season = {2026: [
+        team(1, [row("1", status="sold"), row("2")]),
+        team(2, [row("3", status="retained"), row("4")]),
+        team(3, [row("5", status="drafted"), row("6")]),
+        team(4, [row("7")]),
+    ]}
+    types = {v["cricbuzz_id"]: v["acquisition_type"] for v in pipeline.build_valuations(season)}
+    assert types == {"1": "Auction", "2": "Retained", "3": "Retained", "4": "Auction",
+                     "5": "Drafted", "6": "Auction", "7": "Retained"}
 
 
 def test_check_stops_a_broken_scrape():

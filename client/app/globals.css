@@ -1,45 +1,61 @@
 @import "tailwindcss";
 
-/* 1. Lock in the Dark / Zinc Aesthetic */
-:root {
-  --background: #09090b; /* zinc-950 */
-  --foreground: #fafafa; /* zinc-50 */
-}
-
-/* 2. Tailwind v4 Theme Configuration */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
-/* 3. Base Element Styling */
 @layer base {
-  body {
-    background-color: var(--background);
-    color: var(--foreground);
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+  :root {
+    color-scheme: dark;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-emerald-400);
+    outline-offset: 2px;
   }
 
   ::selection {
-    background-color: #f4f4f5; /* zinc-100 */
-    color: #18181b; /* zinc-900 */
+    background-color: var(--color-zinc-100);
+    color: var(--color-zinc-900);
   }
 }
 
-/* 4. Sleek Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #09090b; 
+  background: var(--color-zinc-950);
 }
 ::-webkit-scrollbar-thumb {
-  background: #27272a; 
+  background: var(--color-zinc-800);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46; 
+  background: var(--color-zinc-700);
+}
+
+/* Shown while a clicked link loads. It slows down as it goes, because the finish time is unknown. */
+.loading-bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 3px;
+  background-color: var(--color-emerald-400);
+  transform-origin: left;
+  animation: loading-bar 8s cubic-bezier(0.05, 0.7, 0.1, 1) 150ms both;
+}
+
+@keyframes loading-bar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.95);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-bar {
+    animation-duration: 1ms;
+  }
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import { CurrencyProvider } from "@/components/CurrencyProvider";
 import type { Currency } from "@/lib/format";
@@ -28,11 +29,12 @@ async function getExchangeRates(): Promise<Record<Currency, number>> {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className="dark">
-      <body className={`${inter.className} min-h-screen bg-zinc-950 text-zinc-50 antialiased`}>
+    <html lang="en" className={inter.variable}>
+      <body className="flex min-h-screen flex-col bg-zinc-950 font-sans text-zinc-50 antialiased">
         <CurrencyProvider rates={await getExchangeRates()}>
           <Navbar />
-          <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">{children}</main>
+          <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-16 pt-8 sm:px-6 sm:pt-10 lg:px-8">{children}</main>
+          <Footer />
         </CurrencyProvider>
       </body>
     </html>

@@ -10,8 +10,9 @@ export function formatShort(amount: number, currency: Currency): string {
       style: 'currency', currency, notation: 'compact', maximumFractionDigits: 2,
     }).format(amount);
   }
-  if (Math.abs(amount) >= 10_000_000) return `₹${trim(amount / 10_000_000)} Cr`;
-  if (Math.abs(amount) >= 100_000) return `₹${trim(amount / 100_000)} L`;
+  // The no-break space keeps the number and its unit on one line.
+  if (Math.abs(amount) >= 10_000_000) return `₹${trim(amount / 10_000_000)}\u00a0Cr`;
+  if (Math.abs(amount) >= 100_000) return `₹${trim(amount / 100_000)}\u00a0L`;
   return `₹${trim(amount)}`;
 }
 
@@ -34,8 +35,4 @@ export function wikimediaCredit(url: string | null): string | null {
   const parts = new URL(url).pathname.split('/');
   const file = parts.includes('thumb') ? parts[parts.length - 2] : parts[parts.length - 1];
   return `https://commons.wikimedia.org/wiki/File:${file}`;
-}
-
-export function teamLogo(teamName: string): string {
-  return `/teams/${teamName.toLowerCase().replace(/ /g, '-')}.png`;
 }

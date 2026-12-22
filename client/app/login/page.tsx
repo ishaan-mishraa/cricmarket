@@ -1,7 +1,10 @@
+import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/utils/supabase/server';
-import { Shield } from 'lucide-react';
+import SubmitButton from '@/components/SubmitButton';
+
+export const metadata: Metadata = { title: 'Sign in' };
 
 export default async function Login({
   searchParams,
@@ -49,70 +52,35 @@ export default async function Login({
     return redirect('/draft');
   };
 
+  const field = 'mt-2 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-3 text-zinc-100 placeholder-zinc-400 transition-colors hover:border-zinc-500';
+
   return (
-    <div className="flex min-h-[80vh] flex-col items-center justify-center px-4">
-      <div className="w-full max-w-md rounded-2xl border border-zinc-800/50 bg-zinc-900/40 p-8 shadow-2xl backdrop-blur-sm">
-        
-        <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-100 text-zinc-950">
-            <Shield className="h-6 w-6" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-50">Sign in to CricMarket</h1>
-          <p className="mt-2 text-sm text-zinc-400">Build your own squad within an IPL purse.</p>
+    <div className="mx-auto max-w-sm py-10 sm:py-16">
+      <h1 className="text-3xl font-bold tracking-tight">Sign in</h1>
+      <p className="mt-2 text-zinc-400">An account lets you draft a squad within an IPL purse and use the AI notes.</p>
+
+      <form className="mt-8 space-y-5">
+        <label className="block font-medium">
+          Email
+          <input type="email" name="email" autoComplete="email" required className={field} />
+        </label>
+        <label className="block font-medium">
+          Password
+          <input type="password" name="password" autoComplete="current-password" minLength={6} required className={field} />
+        </label>
+
+        {message && <p role="alert" className="rounded-lg bg-rose-500/15 px-4 py-3 text-rose-300">{message}</p>}
+
+        <SubmitButton formAction={signIn} pendingText="Signing in..." className="w-full rounded-lg bg-zinc-100 px-4 py-3 font-semibold text-zinc-900 transition-colors hover:bg-white disabled:opacity-60">
+          Sign in
+        </SubmitButton>
+        <div className="border-t border-zinc-800 pt-5">
+          <p className="text-pretty text-zinc-400">New here? Enter your email and the password you want, then create your account.</p>
+          <SubmitButton formAction={signUp} pendingText="Creating account..." className="mt-3 w-full rounded-lg border border-zinc-700 px-4 py-3 font-semibold transition-colors hover:bg-zinc-900 disabled:opacity-60">
+            Create account
+          </SubmitButton>
         </div>
-
-        <form className="flex flex-col gap-4">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-zinc-300" htmlFor="email">
-              Email Address
-            </label>
-            <input
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-zinc-100 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-400"
-              id="email"
-              type="email"
-              autoComplete="email"
-              name="email"
-              placeholder="you@example.com"
-              required
-            />
-          </div>
-          <div>
-            <label className="mb-2 block text-sm font-medium text-zinc-300" htmlFor="password">
-              Password
-            </label>
-            <input
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-zinc-100 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-400"
-              id="password"
-              type="password"
-              name="password"
-              placeholder="••••••••"
-              required
-            />
-          </div>
-
-          {message && (
-            <div className="rounded-lg bg-rose-500/10 p-3 text-center text-sm font-medium text-rose-400">
-              {message}
-            </div>
-          )}
-
-          <div className="mt-4 flex flex-col gap-3">
-            <button
-              formAction={signIn}
-              className="w-full rounded-lg bg-zinc-100 px-4 py-3 font-semibold text-zinc-900 transition-colors hover:bg-zinc-300"
-            >
-              Sign In
-            </button>
-            <button
-              formAction={signUp}
-              className="w-full rounded-lg border border-zinc-700 bg-transparent px-4 py-3 font-semibold text-zinc-300 transition-colors hover:bg-zinc-800"
-            >
-              Create account
-            </button>
-          </div>
-        </form>
-
-      </div>
+      </form>
     </div>
   );
 }
