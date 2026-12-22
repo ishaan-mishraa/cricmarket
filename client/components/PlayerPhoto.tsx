@@ -14,10 +14,12 @@ interface Props {
   alt?: string;
   preload?: boolean;
   textClass?: string;
+  /** Where to anchor the photo when it is cropped. Faces sit about a third of the way down. */
+  focus?: string;
 }
 
 /** Fills its parent, which must be positioned. Shows initials on the team colour when there is no photo. */
-export default function PlayerPhoto({ name, src, sizes, team, alt = '', preload, textClass = 'text-4xl' }: Props) {
+export default function PlayerPhoto({ name, src, sizes, team, alt = '', preload, textClass = 'text-4xl', focus = 'top' }: Props) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
   if (!src || src === failedSrc) {
@@ -37,7 +39,8 @@ export default function PlayerPhoto({ name, src, sizes, team, alt = '', preload,
       onError={() => setFailedSrc(src)}
       // Wikimedia throttles server-side fetches, so let the browser load those directly.
       unoptimized={src.includes('.wikimedia.org/')}
-      className="object-cover object-top"
+      className="object-cover"
+      style={{ objectPosition: focus === 'top' ? '50% 0%' : focus }}
     />
   );
 }

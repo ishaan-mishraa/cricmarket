@@ -9,14 +9,14 @@ export default function MobileMenu({ links }: { links: NavLink[] }) {
   const [isOpen, setIsOpen] = useState(false);
   return (
     <div className="md:hidden">
-      <button onClick={() => setIsOpen(!isOpen)} aria-label={isOpen ? 'Close menu' : 'Open menu'} aria-expanded={isOpen} className="-mr-2 rounded-lg p-2 text-zinc-300 hover:bg-zinc-800">
+      <button onClick={() => setIsOpen(!isOpen)} aria-label={isOpen ? 'Close menu' : 'Open menu'} aria-expanded={isOpen} className="-mr-2 rounded-full p-2 text-haze hover:bg-high hover:text-chalk">
         {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
       </button>
       {isOpen && (
-        <div className="absolute left-0 top-16 w-full border-b border-zinc-800 bg-zinc-950 p-4">
-          <div className="flex flex-col"><NavLinks links={links} vertical onNavigate={() => setIsOpen(false)} /></div>
-          <div className="mt-3 flex items-center justify-between border-t border-zinc-800 px-3 pt-4 text-zinc-400">
-            Show prices in<div className="w-28"><CurrencySelector /></div>
+        <div className="absolute inset-x-0 top-16 border-b border-line bg-night p-4 shadow-2xl shadow-black/60">
+          <nav aria-label="Main" className="flex flex-col"><NavLinks links={[{ href: '/', label: 'Home' }, ...links]} vertical onNavigate={() => setIsOpen(false)} /></nav>
+          <div className="mt-3 flex items-center justify-between border-t border-line px-3 pt-4 text-haze">
+            Show prices in<CurrencySelector />
           </div>
         </div>
       )}

@@ -52,12 +52,12 @@ export default async function Login({
     return redirect('/draft');
   };
 
-  const field = 'mt-2 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-3 text-zinc-100 placeholder-zinc-400 transition-colors hover:border-zinc-500';
+  const field = 'mt-2 w-full rounded-lg border border-line bg-raised px-4 py-3 text-chalk placeholder-dim transition-colors hover:border-dim';
 
   return (
     <div className="mx-auto max-w-sm py-10 sm:py-16">
-      <h1 className="text-3xl font-bold tracking-tight">Sign in</h1>
-      <p className="mt-2 text-zinc-400">An account lets you draft a squad within an IPL purse and use the AI notes.</p>
+      <h1 className="display text-6xl">Sign in</h1>
+      <p className="mt-2 text-haze">An account lets you draft a squad within an IPL purse and use the AI notes.</p>
 
       <form className="mt-8 space-y-5">
         <label className="block font-medium">
@@ -69,14 +69,14 @@ export default async function Login({
           <input type="password" name="password" autoComplete="current-password" minLength={6} required className={field} />
         </label>
 
-        {message && <p role="alert" className="rounded-lg bg-rose-500/15 px-4 py-3 text-rose-300">{message}</p>}
+        {message && <p role="alert" className="rounded-lg bg-down/15 px-4 py-3 text-down">{message}</p>}
 
-        <SubmitButton formAction={signIn} pendingText="Signing in..." className="w-full rounded-lg bg-zinc-100 px-4 py-3 font-semibold text-zinc-900 transition-colors hover:bg-white disabled:opacity-60">
+        <SubmitButton formAction={signIn} pendingText="Signing in..." className="w-full rounded-lg bg-chalk px-4 py-3 font-semibold text-night transition-colors hover:bg-white disabled:opacity-60">
           Sign in
         </SubmitButton>
-        <div className="border-t border-zinc-800 pt-5">
-          <p className="text-pretty text-zinc-400">New here? Enter your email and the password you want, then create your account.</p>
-          <SubmitButton formAction={signUp} pendingText="Creating account..." className="mt-3 w-full rounded-lg border border-zinc-700 px-4 py-3 font-semibold transition-colors hover:bg-zinc-900 disabled:opacity-60">
+        <div className="border-t border-line pt-5">
+          <p className="text-pretty text-haze">New here? Enter your email and the password you want, then create your account.</p>
+          <SubmitButton formAction={signUp} pendingText="Creating account..." className="mt-3 w-full rounded-lg border border-line px-4 py-3 font-semibold transition-colors hover:bg-raised disabled:opacity-60">
             Create account
           </SubmitButton>
         </div>

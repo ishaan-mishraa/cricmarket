@@ -42,7 +42,7 @@ export async function getPlayers(season?: number): Promise<PlayerRow[]> {
   const { total, limit } = first.meta; // the API may allow fewer per request than we asked for
   const offsets = Array.from({ length: Math.max(Math.ceil(total / limit) - 1, 0) }, (_, i) => (i + 1) * limit);
   const rest = await Promise.all(offsets.map(getPage));
-  return [first, ...rest].flatMap((page) => page.players.map(toPlayerRow));
+  return [first, ...rest].flatMap((page) => page.players.map((player) => toPlayerRow(player, !season)));
 }
 
 /** Returns null when the player does not exist. */

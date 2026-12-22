@@ -5,15 +5,16 @@ import { ArrowLeft } from 'lucide-react';
 import { draftPlayer, dropPlayer } from '@/app/actions/draft';
 import AIScoutingReport from '@/components/AIScoutingReport';
 import Flag from '@/components/Flag';
+import PriceChangeChip from '@/components/PriceChangeChip';
 import PlayerPhoto from '@/components/PlayerPhoto';
 import Price from '@/components/Price';
 import PriceHistory from '@/components/PriceHistory';
 import StatsTable from '@/components/StatsTable';
 import SubmitButton from '@/components/SubmitButton';
-import TeamLogo from '@/components/TeamLogo';
 import { getPlayerBySlug, getSeasons } from '@/lib/api';
 import { wikimediaCredit } from '@/lib/format';
 import { readText } from '@/lib/params';
+import { splitName } from '@/lib/players';
 import { playingStyle, roleLabel } from '@/lib/roles';
 import { getSquad, MAX_SQUAD, totalSpent } from '@/lib/squad';
 import { teamSlug, teamTint } from '@/lib/teams';
@@ -36,6 +37,12 @@ export default async function PlayerProfile({ params, searchParams }: PageProps<
 
   const latest = player.valuations.toSorted((a, b) => b.year - a.year)[0];
   const team = latest?.teams?.name ?? null;
+  const latestPrice = latest?.actual_price_local === null || !latest ? null : Number(latest.actual_price_local);
+  const earlier = latest && player.valuations.find((entry) => entry.year === latest.year - 1);
+  // The first season on record has nothing to compare with.
+  const previous = !latest || latest.year <= 2021 ? undefined
+    : earlier ? { price: earlier.actual_price_local === null ? null : Number(earlier.actual_price_local), team: earlier.teams?.name ?? null } : null;
+  const [first, last] = splitName(player.name);
   const seasonPrice = latest?.year === season.year && latest.actual_price_local !== null ? Number(latest.actual_price_local) : null;
   const credit = wikimediaCredit(player.image_url);
   const error = readText(query.error);
@@ -52,64 +59,64 @@ export default async function PlayerProfile({ params, searchParams }: PageProps<
       </form>
     );
   } else if (seasonPrice === null) {
-    draftControl = <p className="text-zinc-300">Not in an IPL {season.year} squad</p>;
+    draftControl = <p className="text-haze">Not in an IPL {season.year} squad</p>;
   } else if (!user) {
-    draftControl = <Link href="/login" className={`${button} bg-zinc-100 text-zinc-900 hover:bg-white`}>Sign in to draft</Link>;
+    draftControl = <Link href="/login" className={`${button} bg-chalk text-night hover:bg-white`}>Sign in to draft</Link>;
   } else if (squad.length >= MAX_SQUAD) {
-    draftControl = <p className="text-zinc-300">Your squad is full ({MAX_SQUAD} players)</p>;
+    draftControl = <p className="text-haze">Your squad is full ({MAX_SQUAD} players)</p>;
   } else if (seasonPrice > season.purse - totalSpent(squad)) {
-    draftControl = <p className="text-zinc-300">Not enough left in your purse</p>;
+    draftControl = <p className="text-haze">Not enough left in your purse</p>;
   } else {
     draftControl = (
       <form action={draftPlayer.bind(null, player.id, player.slug)}>
-        <SubmitButton pendingText="Drafting..." className={`${button} bg-emerald-500 text-zinc-950 hover:bg-emerald-400`}>Draft player</SubmitButton>
+        <SubmitButton pendingText="Drafting..." className={`${button} bg-money text-night hover:brightness-110`}>Draft player</SubmitButton>
       </form>
     );
   }
 
   return (
     <div className="space-y-8">
-      <Link href="/players" className="inline-flex items-center gap-2 text-sm font-medium text-zinc-400 hover:text-zinc-100">
+      <Link href="/players" className="inline-flex items-center gap-2 text-sm font-medium text-haze hover:text-chalk">
         <ArrowLeft aria-hidden className="h-4 w-4" />All players
       </Link>
 
-      <header className="grid grid-cols-[7.5rem_minmax(0,1fr)] overflow-hidden rounded-2xl sm:grid-cols-[12rem_minmax(0,1fr)] md:grid-cols-[18rem_minmax(0,1fr)]" style={{ backgroundColor: teamTint(team) }}>
-        <div className="relative aspect-square">
-          <PlayerPhoto name={player.name} src={player.image_url} team={team} alt={player.name} preload
-            sizes="(max-width: 640px) 120px, 288px" textClass="text-4xl md:text-7xl" />
-        </div>
-        <div className="flex flex-col justify-center gap-5 p-4 sm:p-6 md:justify-between md:p-8">
-          <div>
-            <h1 className="text-balance text-2xl font-bold tracking-tight sm:text-3xl md:text-5xl">{player.name}</h1>
-            {player.nationality && (
-              <p className="mt-2 flex items-center gap-2 font-medium text-zinc-100 md:mt-4 md:text-lg">
-                <Flag country={player.nationality} width={24} named />{player.nationality}
-              </p>
-            )}
-            <p className="mt-1 text-zinc-200">{roleLabel(player.role)}</p>
-            <p className="hidden text-zinc-300 sm:block">{playingStyle(player.batting_style, player.bowling_style)}</p>
+      <header className="overflow-hidden rounded-2xl" style={{ backgroundColor: teamTint(team, 36) }}>
+        <div className="grid grid-cols-[8rem_minmax(0,1fr)] sm:grid-cols-[14rem_minmax(0,1fr)] md:grid-cols-[20rem_minmax(0,1fr)]">
+          <div className="relative aspect-square">
+            <PlayerPhoto name={player.name} src={player.image_url} team={team} alt={player.name} preload
+              sizes="(max-width: 640px) 128px, 320px" textClass="text-5xl md:text-8xl" />
           </div>
-          {team && (
-            <Link href={`/teams/${teamSlug(team)}?season=${latest.year}`} className="hidden items-center gap-3 self-start font-semibold hover:underline md:flex">
-              <TeamLogo name={team} size={48} />{team}
-            </Link>
-          )}
-        </div>
-        <div className="col-span-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 bg-black/25 p-4 sm:px-6 md:px-8 md:py-6">
-          {latest && (
+          <div className="flex min-w-0 flex-col justify-end gap-4 p-4 sm:p-7 md:p-9">
             <div>
-              <p className="text-3xl font-bold text-emerald-400 md:text-4xl"><Price inr={latest.actual_price_local === null ? null : Number(latest.actual_price_local)} /></p>
-              <p className="mt-0.5 text-zinc-300">
-                IPL {latest.year}{latest.acquisition_type && `, ${latest.acquisition_type.toLowerCase()}`}
-                {team && <Link href={`/teams/${teamSlug(team)}?season=${latest.year}`} className="hover:underline md:hidden">, {team}</Link>}
-              </p>
+              <p className="text-lg text-chalk/80 sm:text-2xl">{first}</p>
+              <h1 className="display break-words text-5xl sm:text-7xl lg:text-8xl">{last}</h1>
+            </div>
+            <div className="space-y-1 text-chalk/90">
+              {player.nationality && (
+                <p className="flex items-center gap-2 text-lg font-medium"><Flag country={player.nationality} width={24} named />{player.nationality}</p>
+              )}
+              <p>{roleLabel(player.role)}<span className="hidden sm:inline">. {playingStyle(player.batting_style, player.bowling_style)}</span></p>
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 bg-night/40 px-4 py-5 sm:px-7 md:px-9">
+          {latest && (
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+              <p className="font-display text-5xl font-extrabold leading-none text-money sm:text-6xl"><Price inr={latestPrice} /></p>
+              <div className="pb-1">
+                <PriceChangeChip player={{ price: latestPrice, previous }} />
+                <p className="mt-1 text-chalk/80">
+                  IPL {latest.year}{latest.acquisition_type && `, ${latest.acquisition_type.toLowerCase()}`}
+                  {team && <>, <Link href={`/teams/${teamSlug(team)}?season=${latest.year}`} className="font-semibold text-chalk underline-offset-4 hover:underline">{team}</Link></>}
+                </p>
+              </div>
             </div>
           )}
-          <div className="w-full sm:w-auto sm:min-w-44">{draftControl}</div>
-          {error && <p role="alert" className="w-full text-rose-300">{error}</p>}
+          <div className="w-full sm:w-auto sm:min-w-48">{draftControl}</div>
+          {error && <p role="alert" className="w-full text-down">{error}</p>}
         </div>
       </header>
-      {credit && <p className="-mt-5 text-xs text-zinc-400"><a href={credit} className="underline underline-offset-2 hover:text-zinc-100">Photo from Wikimedia Commons</a></p>}
+      {credit && <p className="-mt-5 text-xs text-haze"><a href={credit} className="underline underline-offset-2 hover:text-chalk">Photo from Wikimedia Commons</a></p>}
 
       <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <section>{player.valuations.length > 0 && <PriceHistory valuations={player.valuations} />}</section>

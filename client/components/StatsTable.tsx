@@ -32,16 +32,16 @@ function Table({ title, stats, columns }: { title: string; stats: Stat[]; column
     <table className="w-full border-collapse">
       <thead>
         <tr>
-          <th scope="col" className="pb-3 text-left text-xl font-semibold text-zinc-100">{title}</th>
-          {columns.map(({ label }) => <th key={label} scope="col" className="w-20 pb-3 text-right text-sm font-medium text-zinc-400">{label}</th>)}
+          <th scope="col" className="pb-3 text-left text-xl font-semibold text-chalk">{title}</th>
+          {columns.map(({ label }) => <th key={label} scope="col" className="w-20 pb-3 text-right text-sm font-medium text-haze">{label}</th>)}
         </tr>
       </thead>
       <tbody>
         {stats.map(([label, value]) => (
-          <tr key={label} className="border-t border-zinc-800">
-            <th scope="row" className="py-2.5 text-left font-normal text-zinc-400">{label}</th>
+          <tr key={label} className="border-t border-line">
+            <th scope="row" className="py-2.5 text-left font-normal text-haze">{label}</th>
             {columns.map((column) => (
-              <td key={column.label} className="py-2.5 text-right font-semibold tabular-nums text-zinc-100">{value(column.row)}</td>
+              <td key={column.label} className="py-2.5 text-right font-semibold tabular-nums text-chalk">{value(column.row)}</td>
             ))}
           </tr>
         ))}
@@ -56,7 +56,7 @@ export default function StatsTable({ stats, role }: { stats: PlayerStats[]; role
     const row = stats.find((entry) => entry.format_or_league === key);
     return row ? [{ label, row }] : [];
   });
-  if (columns.length === 0) return <p className="text-zinc-400">No IPL or T20 international matches yet.</p>;
+  if (columns.length === 0) return <p className="text-haze">No IPL or T20 international matches yet.</p>;
 
   const matches: Stat = ['Matches', (row) => whole(row.matches)];
   const batting = { title: 'Batting', stats: BATTING };

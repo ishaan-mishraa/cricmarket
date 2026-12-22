@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Anek_Latin, Big_Shoulders } from "next/font/google";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
+import SearchPalette from "@/components/SearchPalette";
 import { CurrencyProvider } from "@/components/CurrencyProvider";
 import type { Currency } from "@/lib/format";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+// Anek Latin is by Ek Type in Mumbai and has a proper rupee sign. Big Shoulders is for scoreboard-style headings.
+const anek = Anek_Latin({ subsets: ["latin", "latin-ext"], axes: ["wdth"], variable: "--font-anek" });
+const shoulders = Big_Shoulders({ subsets: ["latin", "latin-ext"], axes: ["opsz"], variable: "--font-shoulders" });
 
 export const metadata: Metadata = {
   title: { default: "CricMarket: IPL auction prices and squads", template: "%s | CricMarket" },
@@ -29,12 +32,13 @@ async function getExchangeRates(): Promise<Record<Currency, number>> {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={inter.variable}>
-      <body className="flex min-h-screen flex-col bg-zinc-950 font-sans text-zinc-50 antialiased">
+    <html lang="en" className={`${anek.variable} ${shoulders.variable}`}>
+      <body className="flex min-h-screen flex-col bg-night font-sans text-chalk antialiased">
         <CurrencyProvider rates={await getExchangeRates()}>
           <Navbar />
           <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-16 pt-8 sm:px-6 sm:pt-10 lg:px-8">{children}</main>
           <Footer />
+          <SearchPalette />
         </CurrencyProvider>
       </body>
     </html>
